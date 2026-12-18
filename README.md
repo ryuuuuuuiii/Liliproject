@@ -1,12 +1,12 @@
-# Bunga Lili Pixel Art
+# Buket Bunga Lili Pixel Art
 
-Animasi web bunga lili bergaya **pixel art** (`96x96` logical pixel grid dengan outline pass & dithering) yang mekar saat diklik.
+Animasi web full-layar **buket bunga lili pixel art** miring diagonal yang mekar bergelombang saat layar diklik.
 
 ## Fitur
-- **Klik untuk Mekar:** Bunga lili mulai dari kuncup dan mekar bertahap menjadi 6 kelopak dengan benang sari dan kilauan pixel.
-- **3 Warna Lili:** Putih Klasik, Pink Stargazer, dan Emas.
-- **Latar Siang / Malam:** Dilengkapi bintang berkedip & kunang-kunang (malam) atau matahari & awan bergerak (siang).
-- **Efek Suara 8-bit:** Menggunakan Web Audio API tanpa file audio eksternal.
+- **Full Layar & Ketuk Layar Kosong:** Kanvas pixel art responsif memenuhi layar; ketuk di mana saja pada layar untuk memekarkan seluruh buket atau memunculkan kilauan pixel.
+- **Buket 9 Bunga Lili:** Tersusun miring diagonal lengkap dengan kertas pembungkus, pita satin, daun lili, dan bunga baby's breath.
+- **4 Tema Warna Buket:** Campur (Pink/Putih/Emas), Putih, Pink, dan Emas.
+- **Latar Siang / Malam & Suara 8-bit:** Bintang/kunang-kunang di malam hari atau matahari/awan di siang hari, ditambah efek suara Web Audio.
 
 ## Cara Menjalankan Lokal
 ```bash

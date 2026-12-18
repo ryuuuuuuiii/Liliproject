@@ -10,46 +10,123 @@
   const statusText = document.getElementById("statusText");
   const controlsNav = document.querySelector(".hud-controls");
 
-  const PALETTES = [
-    {
-      name: "PUTIH",
+  const LILY_COLORS = {
+    white: {
       tip: "#fffdf7",
       light: "#f6f2e9",
-      mid: "#e5dcf0",
+      mid: "#e2d9ee",
       throat: "#d5e89e",
       spot: "#b4769c",
       midrib: "#ffffff",
       anther: "#f59e0b",
       antherShade: "#b45309",
       filament: "#d9ec9c",
-      sparkle: ["#fff7ae", "#ff9ecd", "#ffffff"],
     },
-    {
-      name: "PINK",
-      tip: "#ffe8f2",
+    pink: {
+      tip: "#ffeaf4",
       light: "#ff9ec4",
-      mid: "#e55897",
+      mid: "#e35494",
       throat: "#fff2b2",
       spot: "#8a1c53",
-      midrib: "#ffd2e6",
+      midrib: "#ffd6e9",
       anther: "#ffb703",
       antherShade: "#c96a00",
       filament: "#f6e58d",
-      sparkle: ["#ffd6ec", "#ffe066", "#ffffff"],
     },
-    {
-      name: "EMAS",
-      tip: "#fff6cc",
+    gold: {
+      tip: "#fff7cf",
       light: "#ffd447",
-      mid: "#f09d1f",
-      throat: "#fff9db",
+      mid: "#ee981c",
+      throat: "#fffbe0",
       spot: "#9c4215",
       midrib: "#fff099",
       anther: "#ff5c33",
       antherShade: "#a82914",
       filament: "#fff3b0",
+    },
+  };
+
+  const BOUQUET_THEMES = [
+    {
+      name: "CAMPUR",
+      sequence: ["pink", "white", "gold", "white", "pink", "gold", "white", "pink", "gold"],
+      wrapBack: "#ead3b8",
+      wrapLight: "#f6e4cd",
+      wrapShade: "#cca987",
+      ribbon: "#e85d8c",
+      ribbonShade: "#a8325c",
+      ribbonLight: "#ff9bbd",
+      sparkle: ["#fff7ae", "#ff9ecd", "#ffffff"],
+    },
+    {
+      name: "PUTIH",
+      sequence: Array(9).fill("white"),
+      wrapBack: "#d9d2e9",
+      wrapLight: "#ece6f7",
+      wrapShade: "#b2a8cb",
+      ribbon: "#f2b84b",
+      ribbonShade: "#b87f1e",
+      ribbonLight: "#ffe194",
+      sparkle: ["#fff7ae", "#d8f3ff", "#ffffff"],
+    },
+    {
+      name: "PINK",
+      sequence: Array(9).fill("pink"),
+      wrapBack: "#f2d6df",
+      wrapLight: "#fae8ee",
+      wrapShade: "#d2a8b6",
+      ribbon: "#c93b76",
+      ribbonShade: "#8a1e4d",
+      ribbonLight: "#ff85b3",
+      sparkle: ["#ffd6ec", "#ffe066", "#ffffff"],
+    },
+    {
+      name: "EMAS",
+      sequence: Array(9).fill("gold"),
+      wrapBack: "#d8dec8",
+      wrapLight: "#ebf0dd",
+      wrapShade: "#aeb89a",
+      ribbon: "#e05a3a",
+      ribbonShade: "#9e331c",
+      ribbonLight: "#ff9678",
       sparkle: ["#fff3b0", "#ff9f1c", "#ffffff"],
     },
+  ];
+
+  // 9 lily blooms arranged to fill the screen as a tilted bouquet
+  const BOUQUET_FLOWERS = [
+    { nx: 0.0, ny: -0.05, scale: 1.08, delay: 0.0, aim: 0.02, zBias: 1.6 },
+    { nx: -0.08, ny: -0.56, scale: 0.94, delay: 0.08, aim: -0.16, zBias: 0.4 },
+    { nx: 0.5, ny: -0.44, scale: 0.92, delay: 0.12, aim: 0.24, zBias: 0.6 },
+    { nx: -0.54, ny: -0.34, scale: 0.9, delay: 0.1, aim: -0.32, zBias: 0.5 },
+    { nx: -0.6, ny: 0.18, scale: 0.88, delay: 0.16, aim: -0.38, zBias: 1.0 },
+    { nx: 0.58, ny: 0.12, scale: 0.94, delay: 0.14, aim: 0.34, zBias: 1.1 },
+    { nx: -0.22, ny: 0.4, scale: 0.86, delay: 0.2, aim: -0.14, zBias: 2.0 },
+    { nx: 0.34, ny: 0.42, scale: 0.84, delay: 0.22, aim: 0.26, zBias: 1.9 },
+    { nx: 0.22, ny: -0.76, scale: 0.78, delay: 0.18, aim: 0.12, zBias: 0.1 },
+  ];
+
+  // Perimeter lily leaves & baby's breath filler sprigs
+  const BOUQUET_LEAVES = [
+    { sx: -0.3, sy: 0.52, angle: -2.2, len: 34 },
+    { sx: -0.66, sy: 0.02, angle: -2.55, len: 28 },
+    { sx: -0.58, sy: -0.42, angle: -2.15, len: 26 },
+    { sx: -0.12, sy: -0.72, angle: -1.75, len: 24 },
+    { sx: 0.38, sy: -0.68, angle: -1.1, len: 26 },
+    { sx: 0.68, sy: -0.2, angle: -0.65, len: 28 },
+    { sx: 0.64, sy: 0.28, angle: -0.3, len: 28 },
+    { sx: 0.28, sy: 0.56, angle: 0.1, len: 24 },
+  ];
+
+  const FILLER_SPRIGS = [
+    { nx: -0.34, ny: -0.58 },
+    { nx: 0.42, ny: -0.64 },
+    { nx: -0.74, ny: -0.1 },
+    { nx: 0.74, ny: -0.12 },
+    { nx: -0.46, ny: 0.38 },
+    { nx: 0.54, ny: 0.34 },
+    { nx: 0.06, ny: 0.52 },
+    { nx: 0.04, ny: -0.86 },
   ];
 
   const BAYER_2X2 = [
@@ -57,27 +134,31 @@
     [3, 1],
   ];
 
-  let gridW = 110;
-  let gridH = 110;
+  const BOUQUET_TILT = 0.33; // Tilted slightly diagonally (~19 deg)
+  const COS_TILT = Math.cos(BOUQUET_TILT);
+  const SIN_TILT = Math.sin(BOUQUET_TILT);
+
+  let gridW = 112;
+  let gridH = 112;
   let spriteColors = new Array(gridW * gridH).fill(null);
   let spriteDepth = new Float32Array(gridW * gridH);
 
   const state = {
     bloom: 0,
     targetBloom: 0,
-    paletteIndex: 0,
+    themeIndex: 0,
     isNight: true,
     soundEnabled: true,
     pulse: 0,
     particles: [],
-    stars: Array.from({ length: 48 }, (_, i) => ({
+    stars: Array.from({ length: 56 }, (_, i) => ({
       rx: ((i * 37 + 13) % 100) / 100,
       ry: ((i * 23 + 7) % 100) / 100,
       phase: i * 0.85,
     })),
-    fireflies: Array.from({ length: 12 }, (_, i) => ({
-      rx: 0.08 + (((i * 29 + 11) % 84) / 100),
-      ry: 0.18 + (((i * 19 + 5) % 52) / 100),
+    fireflies: Array.from({ length: 14 }, (_, i) => ({
+      rx: 0.06 + (((i * 29 + 11) % 88) / 100),
+      ry: 0.1 + (((i * 19 + 5) % 74) / 100),
       phase: i * 1.3,
     })),
   };
@@ -85,9 +166,9 @@
   function resizeGrid() {
     const vw = window.innerWidth || 360;
     const vh = window.innerHeight || 640;
-    const pixelScale = Math.max(3, Math.floor(Math.min(vw, vh) / 96));
-    const nextW = Math.max(88, Math.ceil(vw / pixelScale));
-    const nextH = Math.max(88, Math.ceil(vh / pixelScale));
+    const pixelScale = Math.max(3, Math.floor(Math.min(vw, vh) / 112));
+    const nextW = Math.max(96, Math.ceil(vw / pixelScale));
+    const nextH = Math.max(96, Math.ceil(vh / pixelScale));
 
     if (nextW !== gridW || nextH !== gridH || canvas.width !== nextW || canvas.height !== nextH) {
       gridW = nextW;
@@ -115,7 +196,7 @@
     return audioCtx;
   }
 
-  function playChime(notes, stepSec = 0.075) {
+  function playChime(notes, stepSec = 0.07) {
     const ac = ensureAudio();
     if (!ac) return;
 
@@ -127,7 +208,7 @@
       osc.frequency.setValueAtTime(freq, now + idx * stepSec);
 
       gain.gain.setValueAtTime(0.0001, now + idx * stepSec);
-      gain.gain.exponentialRampToValueAtTime(0.045, now + idx * stepSec + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.04, now + idx * stepSec + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * stepSec + stepSec * 1.9);
 
       osc.connect(gain);
@@ -137,55 +218,65 @@
     });
   }
 
-  function getLayout() {
-    const cx = Math.floor(gridW / 2);
-    const groundY = Math.min(gridH - 22, Math.max(76, Math.round(gridH * 0.74)));
-    const flowerY = groundY - 34;
-    return { cx, groundY, flowerY };
+  function getBouquetMetrics() {
+    const minSide = Math.min(gridW, gridH);
+    const centerX = Math.round(gridW * 0.51);
+    const centerY = Math.round(gridH * 0.43);
+    const spanX = Math.max(minSide * 0.43, gridW * 0.36);
+    const spanY = Math.max(minSide * 0.38, gridH * 0.28);
+    const flowerScaleUnit = Math.max(0.82, Math.min(1.38, minSide / 112));
+    return { centerX, centerY, spanX, spanY, flowerScaleUnit };
   }
 
-  function spawnSparkles(count, originX, originY, spread = 12) {
-    const pal = PALETTES[state.paletteIndex];
+  function toBouquetPoint(lx, ly, metrics) {
+    return {
+      x: metrics.centerX + (lx * COS_TILT - ly * SIN_TILT),
+      y: metrics.centerY + (lx * SIN_TILT + ly * COS_TILT),
+    };
+  }
+
+  function spawnSparkles(count, originX, originY, spreadX = 16, spreadY = 16) {
+    const theme = BOUQUET_THEMES[state.themeIndex];
     for (let i = 0; i < count; i++) {
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.7;
+      const angle = (Math.PI * 2 * i) / Math.max(count, 1) + (Math.random() - 0.5) * 0.7;
       const speed = 0.16 + Math.random() * 0.48;
       state.particles.push({
-        x: originX + (Math.random() - 0.5) * spread,
-        y: originY + (Math.random() - 0.5) * spread,
+        x: originX + (Math.random() - 0.5) * spreadX,
+        y: originY + (Math.random() - 0.5) * spreadY,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 0.18,
         life: 1,
         decay: 0.014 + Math.random() * 0.014,
-        cross: Math.random() > 0.5,
-        color: pal.sparkle[i % pal.sparkle.length],
+        cross: Math.random() > 0.45,
+        color: theme.sparkle[i % theme.sparkle.length],
       });
     }
   }
 
   function triggerFromScreen(tapX, tapY) {
-    const { cx, flowerY } = getLayout();
+    const m = getBouquetMetrics();
 
     if (typeof tapX === "number" && typeof tapY === "number") {
-      spawnSparkles(10, tapX, tapY, 6);
+      spawnSparkles(12, tapX, tapY, 8, 8);
     }
 
     if (state.targetBloom < 0.5) {
       state.targetBloom = 1;
       state.pulse = 1;
-      spawnSparkles(20, cx, flowerY - 2, 14);
-      playChime([523.25, 659.25, 783.99, 1046.5], 0.07);
+      spawnSparkles(28, m.centerX, m.centerY, m.spanX * 1.4, m.spanY * 1.4);
+      playChime([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.065);
     } else {
       state.pulse = 1;
-      spawnSparkles(14, cx, flowerY - 2, 16);
+      spawnSparkles(20, m.centerX, m.centerY, m.spanX * 1.5, m.spanY * 1.5);
       playChime([783.99, 987.77, 1174.66], 0.055);
     }
     syncUI();
   }
 
   function toggleBloomButton() {
-    const { cx, flowerY } = getLayout();
+    const m = getBouquetMetrics();
     if (state.targetBloom < 0.5) {
-      triggerFromScreen(cx, flowerY);
+      triggerFromScreen(m.centerX, m.centerY);
     } else {
       state.targetBloom = 0;
       state.pulse = 0.6;
@@ -199,17 +290,17 @@
       toggleBloomBtn.textContent = "KUNCUPKAN";
       statusText.textContent =
         state.bloom > 0.96
-          ? "Mekar sempurna! Ketuk layar untuk kilauan"
-          : "Bunga lili sedang mekar...";
+          ? "Buket mekar penuh! Ketuk layar untuk kilauan"
+          : "Buket bunga lili sedang mekar...";
     } else {
       toggleBloomBtn.textContent = "MEKAR";
       statusText.textContent =
         state.bloom < 0.04
           ? "Ketuk layar untuk mekar"
-          : "Bunga lili menguncup...";
+          : "Buket bunga lili menguncup...";
     }
 
-    paletteBtn.textContent = PALETTES[state.paletteIndex].name;
+    paletteBtn.textContent = BOUQUET_THEMES[state.themeIndex].name;
     skyBtn.textContent = state.isNight ? "MALAM" : "SIANG";
     soundBtn.textContent = state.soundEnabled ? "SUARA: ON" : "SUARA: OFF";
     document.body.className = state.isNight ? "theme-night" : "theme-day";
@@ -231,14 +322,51 @@
     }
   }
 
-  function drawBackground(timeSec, groundY) {
-    const skyColors = state.isNight
-      ? ["#0d1024", "#181d3d", "#262854", "#38326b"]
-      : ["#5ca7e8", "#7cc2f5", "#a7dcf9", "#d5f1fd"];
+  function fillSpritePolygon(pts, colorFn, depthFn) {
+    let minX = gridW;
+    let maxX = -1;
+    let minY = gridH;
+    let maxY = -1;
 
-    const skyHeight = groundY + 4;
-    for (let y = 0; y < skyHeight; y++) {
-      const norm = (y / Math.max(1, skyHeight - 1)) * (skyColors.length - 1);
+    pts.forEach((p) => {
+      minX = Math.min(minX, Math.floor(p.x));
+      maxX = Math.max(maxX, Math.ceil(p.x));
+      minY = Math.min(minY, Math.floor(p.y));
+      maxY = Math.max(maxY, Math.ceil(p.y));
+    });
+
+    minX = Math.max(0, minX);
+    maxX = Math.min(gridW - 1, maxX);
+    minY = Math.max(0, minY);
+    maxY = Math.min(gridH - 1, maxY);
+
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        let inside = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const xi = pts[i].x;
+          const yi = pts[i].y;
+          const xj = pts[j].x;
+          const yj = pts[j].y;
+          const intersect =
+            yi > y !== yj > y &&
+            x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-6) + xi;
+          if (intersect) inside = !inside;
+        }
+        if (inside) {
+          putSpritePixel(x, y, colorFn(x, y), depthFn(x, y));
+        }
+      }
+    }
+  }
+
+  function drawBackground(timeSec) {
+    const skyColors = state.isNight
+      ? ["#0c0f24", "#171c3d", "#262856", "#3a326c"]
+      : ["#5da8e8", "#80c6f7", "#aee0fa", "#dcf4fe"];
+
+    for (let y = 0; y < gridH; y++) {
+      const norm = (y / Math.max(1, gridH - 1)) * (skyColors.length - 1);
       const band = Math.min(Math.floor(norm), skyColors.length - 2);
       const frac = norm - band;
       for (let x = 0; x < gridW; x++) {
@@ -253,14 +381,14 @@
         const twinkle = Math.sin(timeSec * 2.5 + s.phase);
         if (twinkle > -0.2) {
           const sx = Math.floor(s.rx * gridW);
-          const sy = Math.floor(s.ry * Math.max(20, groundY - 14));
+          const sy = Math.floor(s.ry * gridH);
           ctx.fillStyle = twinkle > 0.65 ? "#fff7c2" : "#9ea8db";
           ctx.fillRect(sx, sy, 1, 1);
         }
       });
 
-      const moonCx = Math.max(14, Math.round(gridW * 0.18));
-      const moonCy = Math.max(16, Math.round(gridH * 0.16));
+      const moonCx = Math.max(14, Math.round(gridW * 0.14));
+      const moonCy = Math.max(18, Math.round(gridH * 0.13));
       for (let dy = -6; dy <= 6; dy++) {
         for (let dx = -6; dx <= 6; dx++) {
           const inMoon = dx * dx + dy * dy <= 34;
@@ -272,8 +400,8 @@
         }
       }
     } else {
-      const sunCx = Math.max(14, Math.round(gridW * 0.18));
-      const sunCy = Math.max(16, Math.round(gridH * 0.16));
+      const sunCx = Math.max(14, Math.round(gridW * 0.14));
+      const sunCy = Math.max(18, Math.round(gridH * 0.13));
       for (let dy = -6; dy <= 6; dy++) {
         for (let dx = -6; dx <= 6; dx++) {
           if (dx * dx + dy * dy <= 30) {
@@ -286,29 +414,12 @@
       const span = gridW + 32;
       const offset1 = Math.floor(timeSec * 2.4) % span;
       const offset2 = Math.floor(timeSec * 1.6 + span * 0.5) % span;
-      drawPixelCloud(gridW + 14 - offset1, Math.max(14, Math.round(gridH * 0.15)), groundY);
-      drawPixelCloud(gridW + 14 - offset2, Math.max(24, Math.round(gridH * 0.25)), groundY);
-    }
-
-    // Distant hills and full-width foreground grass
-    for (let x = 0; x < gridW; x++) {
-      const hillY = groundY - 4 + Math.round(Math.sin(x * 0.08) * 3 + Math.cos(x * 0.035) * 2);
-      ctx.fillStyle = state.isNight ? "#1c2d3b" : "#5ea864";
-      ctx.fillRect(x, hillY, 1, groundY + 4 - hillY);
-
-      ctx.fillStyle = state.isNight ? "#21423a" : "#4a9352";
-      ctx.fillRect(x, groundY + 4, 1, 6);
-      ctx.fillStyle = state.isNight ? "#172f2c" : "#3a7842";
-      ctx.fillRect(x, groundY + 10, 1, gridH - (groundY + 10));
-
-      if (x % 6 === 2) {
-        ctx.fillStyle = state.isNight ? "#2f614d" : "#67b868";
-        ctx.fillRect(x, groundY + 3, 1, 2);
-      }
+      drawPixelCloud(gridW + 14 - offset1, Math.max(16, Math.round(gridH * 0.14)));
+      drawPixelCloud(gridW + 14 - offset2, Math.max(26, Math.round(gridH * 0.24)));
     }
   }
 
-  function drawPixelCloud(cx, cy, groundY) {
+  function drawPixelCloud(cx, cy) {
     const puffs = [
       [-6, 1, 4],
       [-2, -1, 5],
@@ -322,7 +433,7 @@
             ctx.fillStyle = dy > 1 ? "#dbeeff" : "#ffffff";
             const px = Math.round(cx + ox + dx);
             const py = Math.round(cy + oy + dy);
-            if (px >= 0 && px < gridW && py >= 0 && py < groundY) {
+            if (px >= 0 && px < gridW && py >= 0 && py < gridH) {
               ctx.fillRect(px, py, 1, 1);
             }
           }
@@ -331,108 +442,192 @@
     });
   }
 
-  function drawPot(cx, groundY) {
-    const soilY = groundY - 2;
+  function drawBouquetWrapAndStems(timeSec, m, theme) {
+    const { spanX, spanY } = m;
+    const sway = Math.sin(timeSec * 1.4) * 0.8;
 
-    for (let x = cx - 10; x <= cx + 9; x++) {
-      putSpritePixel(x, soilY, "#4a2e22", -2);
-      if (x > cx - 8 && x < cx + 7) {
-        putSpritePixel(x, soilY - 1, x % 3 === 0 ? "#66402f" : "#4a2e22", -2);
+    // Back paper fan behind flowers
+    const backCone = [
+      toBouquetPoint(-spanX * 0.92, -spanY * 0.45, m),
+      toBouquetPoint(0, -spanY * 1.08, m),
+      toBouquetPoint(spanX * 0.96, -spanY * 0.35, m),
+      toBouquetPoint(spanX * 0.34, spanY * 0.95, m),
+      toBouquetPoint(-spanX * 0.28, spanY * 0.95, m),
+    ];
+
+    fillSpritePolygon(
+      backCone,
+      (x, y) => {
+        const checker = (x + y) % 5 === 0;
+        return checker ? theme.wrapShade : theme.wrapBack;
+      },
+      () => -20
+    );
+
+    // Individual tilted stems converging to the ribbon knot
+    const knot = toBouquetPoint(0, spanY * 0.92, m);
+    const tailEnd = toBouquetPoint(0, spanY * 1.45, m);
+
+    BOUQUET_FLOWERS.forEach((f, idx) => {
+      const fLocalX = f.nx * spanX + sway * 0.5;
+      const fLocalY = f.ny * spanY;
+      const head = toBouquetPoint(fLocalX, fLocalY, m);
+      const ctrl = toBouquetPoint(fLocalX * 0.42, (fLocalY + spanY * 0.9) * 0.5, m);
+
+      for (let i = 0; i <= 26; i++) {
+        const u = i / 26;
+        const inv = 1 - u;
+        const sx = inv * inv * head.x + 2 * inv * u * ctrl.x + u * u * knot.x;
+        const sy = inv * inv * head.y + 2 * inv * u * ctrl.y + u * u * knot.y;
+        putSpritePixel(sx, sy, idx % 2 === 0 ? "#489e55" : "#3a8748", -10);
+        putSpritePixel(sx + 1, sy, "#2b6b3a", -10.5);
+      }
+    });
+
+    // Lower stem bundle sticking below the ribbon
+    for (let i = 0; i <= 18; i++) {
+      const u = i / 18;
+      for (let off = -3; off <= 3; off++) {
+        const p = toBouquetPoint(off * (1 - u * 0.25), spanY * 0.92 + u * (spanY * 0.52), m);
+        const shade = off < 0 ? "#52ab5e" : off > 1 ? "#2b6b3a" : "#3c8b4a";
+        putSpritePixel(p.x, p.y, shade, -8);
       }
     }
 
-    for (let y = soilY + 1; y <= soilY + 4; y++) {
-      for (let x = cx - 12; x <= cx + 11; x++) {
-        let color = "#c86442";
-        if (x <= cx - 9) color = "#e07e5a";
-        if (x >= cx + 7) color = "#9c462b";
-        if (y === soilY + 4) color = "#853821";
-        putSpritePixel(x, y, color, -1);
-      }
-    }
+    // Lush arching lily leaves framing the bouquet
+    BOUQUET_LEAVES.forEach((leaf) => {
+      const base = toBouquetPoint(leaf.sx * spanX, leaf.sy * spanY, m);
+      const worldAngle = leaf.angle + BOUQUET_TILT + Math.sin(timeSec * 1.5 + leaf.sx) * 0.04;
+      const len = leaf.len * m.flowerScaleUnit;
+      for (let i = 0; i <= 28; i++) {
+        const u = i / 28;
+        const curve = Math.sin(u * Math.PI) * 3.5;
+        const dx = Math.cos(worldAngle) * u * len - Math.sin(worldAngle) * curve;
+        const dy = Math.sin(worldAngle) * u * len + Math.cos(worldAngle) * curve;
+        const halfW = Math.max(0.5, Math.sin(u * Math.PI) * 2.5 * m.flowerScaleUnit);
 
-    for (let y = soilY + 5; y <= soilY + 17; y++) {
-      const inset = Math.floor((y - (soilY + 4)) / 4);
-      const xStart = cx - 10 + inset;
-      const xEnd = cx + 9 - inset;
-      for (let x = xStart; x <= xEnd; x++) {
-        let color = "#bf5b3a";
-        if (x <= xStart + 3) color = "#da7754";
-        if (x >= xEnd - 3) color = "#944026";
-        if (y === soilY + 17) color = "#78311b";
-        putSpritePixel(x, y, color, -1);
-      }
-    }
-  }
-
-  function drawLeaf(baseX, baseY, dir, len, sway) {
-    for (let i = 0; i <= len; i++) {
-      const u = i / len;
-      const arch = Math.sin(u * Math.PI * 0.85) * 6;
-      const x = baseX + dir * u * len + sway * u * 0.5;
-      const y = baseY - arch + u * 4;
-      const halfW = Math.max(0.6, Math.sin(u * Math.PI) * 2.4);
-
-      for (let wy = -Math.ceil(halfW); wy <= Math.ceil(halfW); wy++) {
-        if (Math.abs(wy) <= halfW) {
-          let color = "#3d9452";
-          if (wy < 0) color = "#5db866";
-          if (wy > 1) color = "#2a6e3e";
-          putSpritePixel(x, y + wy, color, -3 + u * 0.5);
+        for (let w = -Math.ceil(halfW); w <= Math.ceil(halfW); w++) {
+          const px = base.x + dx - Math.sin(worldAngle) * w;
+          const py = base.y + dy + Math.cos(worldAngle) * w;
+          const col = w < 0 ? "#63bf6c" : w > 1 ? "#2a6e3e" : "#409654";
+          putSpritePixel(px, py, col, -7 + u * 2);
         }
       }
-    }
-  }
+    });
 
-  function drawLily(timeSec, cx, groundY, baseFlowerY) {
-    const pal = PALETTES[state.paletteIndex];
-    const bloom = state.bloom;
-    const sway = Math.round(Math.sin(timeSec * 1.6) * (0.7 + bloom * 0.5));
-    const pulseLift = Math.round(Math.sin(state.pulse * Math.PI) * 1.5);
+    // Tiny white baby's breath clusters
+    FILLER_SPRIGS.forEach((sp, idx) => {
+      const center = toBouquetPoint(sp.nx * spanX, sp.ny * spanY, m);
+      const offsets = [
+        [0, 0],
+        [-3, -2],
+        [3, -1],
+        [-1, 3],
+      ];
+      offsets.forEach(([ox, oy], oi) => {
+        const px = center.x + ox + Math.sin(timeSec * 1.7 + idx + oi) * 0.4;
+        const py = center.y + oy;
+        putSpritePixel(px, py, "#ffffff", -1.5);
+        putSpritePixel(px + 1, py, "#e6edf7", -1.6);
+      });
+    });
 
-    const stemBaseX = cx;
-    const stemBaseY = groundY - 2;
-    const flowerCx = cx + sway;
-    const flowerCy = baseFlowerY - pulseLift;
+    // Front wrapping paper cuff hugging the lower bouquet
+    const frontLeft = [
+      toBouquetPoint(-spanX * 0.72, spanY * 0.24, m),
+      toBouquetPoint(spanX * 0.08, spanY * 0.62, m),
+      toBouquetPoint(spanX * 0.14, spanY * 0.98, m),
+      toBouquetPoint(-spanX * 0.22, spanY * 0.96, m),
+    ];
+    fillSpritePolygon(
+      frontLeft,
+      (x, y) => ((x + y) % 7 === 0 ? theme.wrapShade : theme.wrapLight),
+      () => 12
+    );
 
-    const stemSteps = 32;
-    for (let i = 0; i <= stemSteps; i++) {
-      const u = i / stemSteps;
-      const sx = stemBaseX + sway * Math.pow(u, 1.4) + Math.sin(u * Math.PI) * -1.5;
-      const sy = stemBaseY - (stemBaseY - flowerCy) * u;
-      putSpritePixel(sx, sy, "#4da65a", -4);
-      putSpritePixel(sx + 1, sy, "#2f7842", -4);
-    }
+    const frontRight = [
+      toBouquetPoint(spanX * 0.72, spanY * 0.22, m),
+      toBouquetPoint(spanX * 0.24, spanY * 0.96, m),
+      toBouquetPoint(-spanX * 0.14, spanY * 0.98, m),
+      toBouquetPoint(-spanX * 0.08, spanY * 0.6, m),
+    ];
+    fillSpritePolygon(
+      frontRight,
+      (x, y) => ((x + y) % 6 === 0 ? theme.wrapShade : theme.wrapBack),
+      () => 11.5
+    );
 
-    drawLeaf(cx + sway * 0.3, stemBaseY - 9, -1, 15, sway);
-    drawLeaf(cx + 1 + sway * 0.45, stemBaseY - 13, 1, 16, sway);
-    drawLeaf(cx + sway * 0.65, stemBaseY - 22, -1, 11, sway);
-
-    for (let dy = -2; dy <= 3; dy++) {
-      const half = dy < 1 ? 3 : 2;
-      for (let dx = -half; dx <= half; dx++) {
-        putSpritePixel(flowerCx + dx, flowerCy + 2 + dy, dy < 0 ? "#66bd6a" : "#3a854b", -2);
+    // Satin ribbon band & bow tied at the bouquet waist
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -Math.round(spanX * 0.24); dx <= Math.round(spanX * 0.24); dx++) {
+        const p = toBouquetPoint(dx, spanY * 0.93 + dy, m);
+        const col = dy < 0 ? theme.ribbonLight : dy > 1 ? theme.ribbonShade : theme.ribbon;
+        putSpritePixel(p.x, p.y, col, 14);
       }
     }
 
-    const ease = 1 - Math.pow(1 - bloom, 3);
-    const tilt = 0.52;
+    // Left and right ribbon bow loops
+    [-1, 1].forEach((dir) => {
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14;
+        const loopR = Math.sin(u * Math.PI) * 3.2;
+        for (let w = -Math.ceil(loopR); w <= Math.ceil(loopR); w++) {
+          const p = toBouquetPoint(dir * (2 + u * 8), spanY * 0.92 + w - u * 1.5, m);
+          const col = w < 0 ? theme.ribbonLight : w > 1 ? theme.ribbonShade : theme.ribbon;
+          putSpritePixel(p.x, p.y, col, 15);
+        }
+      }
+      // Flowing ribbon tails
+      for (let t = 0; t <= 14; t++) {
+        const u = t / 14;
+        const p = toBouquetPoint(
+          dir * (2 + u * 7),
+          spanY * 0.95 + u * 11,
+          m
+        );
+        putSpritePixel(p.x, p.y, theme.ribbon, 14.5);
+        putSpritePixel(p.x + dir, p.y, theme.ribbonShade, 14.4);
+      }
+    });
+
+    // Center ribbon knot
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const p = toBouquetPoint(dx, spanY * 0.93 + dy, m);
+        putSpritePixel(p.x, p.y, dx < 0 && dy < 0 ? theme.ribbonLight : theme.ribbon, 16);
+      }
+    }
+  }
+
+  function drawSingleLily(timeSec, flowerCx, flowerCy, scale, localBloom, aimAngle, pal, zBias) {
+    const ease = 1 - Math.pow(1 - localBloom, 3);
+    const tilt = 0.56;
     const cosTilt = Math.cos(tilt);
     const sinTilt = Math.sin(tilt);
+    const rot = BOUQUET_TILT + aimAngle;
+    const cosRot = Math.cos(rot);
+    const sinRot = Math.sin(rot);
+
+    // Green calyx
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        putSpritePixel(flowerCx + dx, flowerCy + dy, dy < 0 ? "#66bd6a" : "#3a854b", zBias - 1.5);
+      }
+    }
 
     const petalCount = 6;
     for (let p = 0; p < petalCount; p++) {
       const isInner = p % 2 === 1;
-      const azimuth = -Math.PI / 2 + (p * Math.PI * 2) / petalCount;
-      const petalLen = isInner ? 21.5 : 23;
+      const azimuth = -Math.PI / 2 + (p * Math.PI * 2) / petalCount + aimAngle * 0.5;
+      const petalLen = (isInner ? 17.5 : 19) * scale;
       const maxBend = isInner ? 1.18 : 1.38;
       const closedBend = isInner ? 0.05 : 0.11;
 
-      const uSteps = 44;
+      const uSteps = 26;
       for (let i = 0; i <= uSteps; i++) {
         const u = i / uSteps;
         const bendBase = closedBend + (maxBend - closedBend) * ease;
-        const recurve = ease * Math.pow(u, 2.2) * (isInner ? 0.35 : 0.48);
+        const recurve = ease * Math.pow(u, 2.2) * (isInner ? 0.34 : 0.46);
         const bend = bendBase * (0.55 + 0.55 * u) + recurve;
 
         const r = petalLen * u;
@@ -440,23 +635,25 @@
         const pzLocal = Math.sin(azimuth) * Math.sin(bend) * r;
         const pyLocal = Math.cos(bend) * r;
 
-        const x = flowerCx + pxLocal;
-        const y = flowerCy - (pyLocal * cosTilt - pzLocal * sinTilt);
-        const depth = pyLocal * sinTilt + pzLocal * cosTilt + (isInner ? 0.8 : 0);
+        const rawX = pxLocal;
+        const rawY = -(pyLocal * cosTilt - pzLocal * sinTilt);
+        const x = flowerCx + (rawX * cosRot - rawY * sinRot);
+        const y = flowerCy + (rawX * sinRot + rawY * cosRot);
+        const depth = zBias + (pyLocal * sinTilt + pzLocal * cosTilt) * 0.18 + (isInner ? 0.25 : 0);
 
         const shapeW = Math.sin(Math.pow(u, 0.72) * Math.PI);
-        const widthScale = (isInner ? 4.3 : 3.9) * (0.55 + 0.45 * ease);
-        const halfW = Math.max(0.4, shapeW * widthScale);
+        const widthScale = (isInner ? 3.8 : 3.4) * scale * (0.55 + 0.45 * ease);
+        const halfW = Math.max(0.45, shapeW * widthScale);
 
         const normLen = Math.hypot(x - flowerCx, y - flowerCy) || 1;
         let perpX = -(y - flowerCy) / normLen;
         let perpY = (x - flowerCx) / normLen;
-        if (normLen < 2) {
-          perpX = Math.sin(azimuth);
-          perpY = -Math.cos(azimuth) * 0.5;
+        if (normLen < 1.5) {
+          perpX = Math.sin(azimuth + rot);
+          perpY = -Math.cos(azimuth + rot) * 0.5;
         }
 
-        const wSteps = Math.ceil(halfW * 2.4);
+        const wSteps = Math.ceil(halfW * 2.1);
         for (let ws = -wSteps; ws <= wSteps; ws++) {
           const v = (ws / Math.max(wSteps, 1)) * halfW;
           const distRatio = Math.abs(v) / Math.max(halfW, 0.5);
@@ -470,7 +667,7 @@
             color = ease > 0.2 ? pal.throat : "#74bd6d";
           } else if (u > 0.84) {
             color = ease < 0.25 ? "#87c97c" : pal.tip;
-          } else if (distRatio < 0.18) {
+          } else if (distRatio < 0.2) {
             color = pal.midrib;
           } else if (distRatio > 0.68) {
             color = pal.mid;
@@ -481,7 +678,7 @@
             u > 0.24 &&
             u < 0.58 &&
             distRatio < 0.6 &&
-            ((Math.round(sx) + Math.round(sy) * 3) % 7 === 0) &&
+            (Math.round(sx) + Math.round(sy) * 3) % 7 === 0 &&
             Math.round(u * 10) % 2 === 0
           ) {
             color = pal.spot;
@@ -492,40 +689,72 @@
       }
     }
 
-    if (ease > 0.22) {
-      const stamenGrow = Math.min(1, (ease - 0.22) / 0.78);
+    if (ease > 0.25) {
+      const stamenGrow = Math.min(1, (ease - 0.25) / 0.75);
       for (let s = 0; s < 6; s++) {
         const az = -Math.PI / 2 + ((s + 0.5) * Math.PI * 2) / 6;
-        const sLen = 11.5 * stamenGrow;
-        const sBend = 0.15 + 0.42 * stamenGrow;
+        const sLen = 9.5 * scale * stamenGrow;
+        const sBend = 0.15 + 0.4 * stamenGrow;
 
-        for (let i = 1; i <= 14; i++) {
-          const u = i / 14;
+        for (let i = 1; i <= 10; i++) {
+          const u = i / 10;
           const r = sLen * u;
           const pxL = Math.cos(az) * Math.sin(sBend * (0.6 + 0.4 * u)) * r;
           const pzL = Math.sin(az) * Math.sin(sBend * (0.6 + 0.4 * u)) * r;
           const pyL = Math.cos(sBend * (0.6 + 0.4 * u)) * r;
 
-          const sx = flowerCx + pxL;
-          const sy = flowerCy - (pyL * cosTilt - pzL * sinTilt);
-          const depth = pyL * sinTilt + pzL * cosTilt + 2.2;
+          const rawX = pxL;
+          const rawY = -(pyL * cosTilt - pzL * sinTilt);
+          const sx = flowerCx + (rawX * cosRot - rawY * sinRot);
+          const sy = flowerCy + (rawX * sinRot + rawY * cosRot);
+          const depth = zBias + (pyL * sinTilt + pzL * cosTilt) * 0.18 + 2.0;
 
-          if (i < 13) {
+          if (i < 9) {
             putSpritePixel(sx, sy, pal.filament, depth);
           } else {
             putSpritePixel(sx, sy, pal.anther, depth + 0.4);
             putSpritePixel(sx + 1, sy, pal.antherShade, depth + 0.3);
-            putSpritePixel(sx, sy - 1, pal.anther, depth + 0.3);
           }
         }
       }
 
-      putSpritePixel(flowerCx, flowerCy - 3 * stamenGrow, "#c5e86c", 3);
+      putSpritePixel(flowerCx, flowerCy - 2 * stamenGrow, "#c5e86c", zBias + 2.6);
     }
   }
 
+  function drawBouquet(timeSec) {
+    const m = getBouquetMetrics();
+    const theme = BOUQUET_THEMES[state.themeIndex];
+
+    drawBouquetWrapAndStems(timeSec, m, theme);
+
+    const pulseLift = Math.sin(state.pulse * Math.PI) * 1.4;
+    BOUQUET_FLOWERS.forEach((f, idx) => {
+      const swayX = Math.sin(timeSec * 1.5 + idx * 0.7) * (0.6 + state.bloom * 0.5);
+      const swayY = Math.cos(timeSec * 1.3 + idx * 0.5) * 0.4 - pulseLift;
+      const pos = toBouquetPoint(f.nx * m.spanX, f.ny * m.spanY, m);
+
+      // Staggered blooming wave across the bouquet
+      const span = 1 - 0.25;
+      const localBloom = Math.max(0, Math.min(1, (state.bloom - f.delay) / span));
+      const colorKey = theme.sequence[idx % theme.sequence.length];
+      const pal = LILY_COLORS[colorKey];
+
+      drawSingleLily(
+        timeSec,
+        pos.x + swayX,
+        pos.y + swayY,
+        f.scale * m.flowerScaleUnit,
+        localBloom,
+        f.aim,
+        pal,
+        f.zBias
+      );
+    });
+  }
+
   function flushSpriteWithOutline() {
-    const outlineColor = state.isNight ? "#161024" : "#2b1d2e";
+    const outlineColor = state.isNight ? "#140e24" : "#2b1d2e";
     for (let y = 0; y < gridH; y++) {
       for (let x = 0; x < gridW; x++) {
         if (spriteColors[y * gridW + x] !== null) continue;
@@ -552,7 +781,9 @@
     }
   }
 
-  function drawParticles(timeSec, cx, flowerY) {
+  function drawParticles(timeSec) {
+    const m = getBouquetMetrics();
+
     if (state.isNight) {
       state.fireflies.forEach((f) => {
         const glow = Math.sin(timeSec * 2.2 + f.phase);
@@ -565,8 +796,8 @@
       });
     }
 
-    if (state.bloom > 0.9 && Math.random() < 0.08) {
-      spawnSparkles(1, cx, flowerY - 2, 16);
+    if (state.bloom > 0.9 && Math.random() < 0.14) {
+      spawnSparkles(1, m.centerX, m.centerY, m.spanX * 1.5, m.spanY * 1.4);
     }
 
     for (let i = state.particles.length - 1; i >= 0; i--) {
@@ -603,7 +834,7 @@
     const timeSec = nowMs / 1000;
 
     if (Math.abs(state.targetBloom - state.bloom) > 0.002) {
-      const speed = state.targetBloom > state.bloom ? 0.72 : 1.05;
+      const speed = state.targetBloom > state.bloom ? 0.62 : 0.95;
       const dir = Math.sign(state.targetBloom - state.bloom);
       state.bloom = Math.max(0, Math.min(1, state.bloom + dir * speed * dt));
     } else {
@@ -620,18 +851,15 @@
       syncUI();
     }
 
-    const { cx, groundY, flowerY } = getLayout();
-    drawBackground(timeSec, groundY);
+    drawBackground(timeSec);
     clearSprite();
-    drawPot(cx, groundY);
-    drawLily(timeSec, cx, groundY, flowerY);
+    drawBouquet(timeSec);
     flushSpriteWithOutline();
-    drawParticles(timeSec, cx, flowerY);
+    drawParticles(timeSec);
 
     requestAnimationFrame(tick);
   }
 
-  // Click/tap anywhere on the empty screen to bloom + sparkle at tap location
   stage.addEventListener("click", (e) => {
     if (controlsNav.contains(e.target)) return;
     const rect = canvas.getBoundingClientRect();
@@ -647,9 +875,9 @@
   toggleBloomBtn.addEventListener("click", toggleBloomButton);
 
   paletteBtn.addEventListener("click", () => {
-    const { cx, flowerY } = getLayout();
-    state.paletteIndex = (state.paletteIndex + 1) % PALETTES.length;
-    spawnSparkles(10, cx, flowerY, 12);
+    const m = getBouquetMetrics();
+    state.themeIndex = (state.themeIndex + 1) % BOUQUET_THEMES.length;
+    spawnSparkles(16, m.centerX, m.centerY, m.spanX * 1.4, m.spanY * 1.4);
     playChime([587.33, 880.0], 0.055);
     syncUI();
   });

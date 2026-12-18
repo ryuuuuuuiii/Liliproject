@@ -1,11 +1,11 @@
-# Bunga Lili Pixel Art (Golden Hour)
+# Bunga Lili Pixel Art — "Maaf ya Ulann channnn"
 
-Animasi web full-layar **bunga lili pixel art** bernuansa *golden hour* (seperti cahaya senja pada dinding), dimulai dari layar kosong lalu tumbuh berurutan dari tangkai melengkung hingga bunga mekar penuh dan bergoyang lembut.
+Animasi web full-layar **bunga lili pixel art** bernuansa *golden hour* yang dimulai dari layar kosong, menumbuhkan tangkai melengkung dari kiri terlebih dahulu, lalu memekarkan 5 bunga lili besar dan 1 kuncup hijau yang bergoyang lembut disertai tulisan **"Maaf ya Ulann channnn"** di ruang kosong bagian atas.
 
 ## Fitur
-- **Mulai dari Layar Kosong:** Saat dibuka hanya terlihat dinding hangat terkena berkas cahaya senja.
-- **Animasi Berurutan (Tangkai Dulu, Baru Bunga):** Saat layar diklik, tangkai dan daun melengkung dari sisi kiri bawah tumbuh hingga selesai terlebih dahulu, baru kemudian kuncup hijau dan bunga-bunga lili besar mekar memenuhi layar.
-- **Efek Bunga Bergoyang & Ringan:** Bunga bergoyang lembut tertiup angin (dan bergetar saat diklik) dengan teknik *sprite caching* + `Uint32Array` sehingga sangat ringan di HP.
+- **Mulai dari Layar Kosong:** Saat dibuka hanya terlihat dinding senja hangat.
+- **Tangkai Dulu → Baru 5 Bunga Lili Besar:** Tangkai melengkung dari sisi kiri tumbuh sampai selesai dulu, lalu kuncup hijau dan 5 bunga lili besar (termasuk 2 bunga lili besar di bagian bawah) mekar memenuhi layar.
+- **Teks Atas & Pixel Lebih Jelas:** Tulisan **"Maaf ya Ulann channnn"** muncul di ruang kosong bagian atas dengan ukuran pixel lebih besar dan gerakan bergoyang yang *smooth* (60fps dengan *sprite caching*).
 
 ## Cara Menjalankan Lokal
 ```bash

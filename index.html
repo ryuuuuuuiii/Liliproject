@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bunga Lili Pixel Art</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-night">
+  <main class="arcade-card">
+    <header class="card-header">
+      <div class="badge">PIXEL GARDEN</div>
+      <h1>BUNGA LILI</h1>
+      <p id="statusText" class="status-text">Klik bunganya untuk mekar!</p>
+    </header>
+
+    <section class="stage-wrap">
+      <button
+        id="canvasButton"
+        class="canvas-button"
+        type="button"
+        aria-label="Klik bunga lili untuk mekar atau memunculkan kilauan"
+      >
+        <canvas id="lilyCanvas" width="96" height="96"></canvas>
+      </button>
+      <div id="bloomMeter" class="bloom-meter" aria-hidden="true">
+        <span class="meter-label">MEKAR</span>
+        <div class="meter-track">
+          <div id="meterFill" class="meter-fill"></div>
+        </div>
+        <span id="meterPercent" class="meter-percent">0%</span>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Kontrol animasi bunga lili">
+      <button id="toggleBloomBtn" class="px-btn px-btn-primary" type="button">
+        MEKAR
+      </button>
+      <button id="paletteBtn" class="px-btn" type="button">
+        WARNA: PUTIH
+      </button>
+      <button id="skyBtn" class="px-btn" type="button">
+        LATAR: MALAM
+      </button>
+      <button id="soundBtn" class="px-btn" type="button">
+        SUARA: ON
+      </button>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

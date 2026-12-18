@@ -63,8 +63,8 @@
     sparkle: [packRGB(255, 242, 196), packRGB(255, 207, 125), packRGB(255, 255, 255)],
   };
 
-  const SPRITE_SIZE = 240;
-  const SPRITE_HALF = 120;
+  const SPRITE_SIZE = 320;
+  const SPRITE_HALF = 160;
   const localColor = new Uint32Array(SPRITE_SIZE * SPRITE_SIZE);
   const localDepth = new Float32Array(SPRITE_SIZE * SPRITE_SIZE).fill(-9999);
   let lMinX = SPRITE_SIZE;
@@ -96,63 +96,58 @@
 
   const LILY_CONFIGS = [
     {
-      rx: 0.14,
-      ry: 0.33,
-      scale: 1.0,
-      rot: -0.56,
-      tilt: 0.54,
-      petalOffset: 0.2,
+      template: "leftGrace",
+      rx: 0.1,
+      ry: 0.29,
+      scale: 0.82,
+      rot: 0.15,
       delay: 0.44,
       swayAmp: 0.75,
       swayPhase: 0.2,
     },
     {
-      rx: 0.21,
-      ry: 0.49,
-      scale: 1.28,
-      rot: -0.82,
-      tilt: 0.46,
-      petalOffset: -0.14,
+      template: "leftGrace",
+      rx: 0.23,
+      ry: 0.48,
+      scale: 1.04,
+      rot: -0.08,
       delay: 0.42,
       swayAmp: 0.9,
       swayPhase: 1.0,
     },
     {
-      rx: 0.67,
-      ry: 0.5,
-      scale: 1.6,
-      rot: 0.38,
-      tilt: 0.5,
-      petalOffset: 0.1,
+      template: "rightHero",
+      rx: 0.65,
+      ry: 0.51,
+      scale: 1.24,
+      rot: 0.02,
       delay: 0.4,
       swayAmp: 1.05,
       swayPhase: 1.8,
     },
     {
-      rx: 0.27,
-      ry: 0.68,
-      scale: 1.72,
-      rot: -0.34,
-      tilt: 0.46,
-      petalOffset: 0.32,
+      template: "leftGrace",
+      rx: 0.28,
+      ry: 0.72,
+      scale: 1.28,
+      rot: -0.22,
       delay: 0.46,
       swayAmp: 0.85,
       swayPhase: 2.5,
     },
     {
+      template: "rightHero",
       rx: 0.73,
-      ry: 0.71,
-      scale: 1.82,
-      rot: 0.26,
-      tilt: 0.48,
-      petalOffset: -0.24,
+      ry: 0.74,
+      scale: 1.32,
+      rot: 0.18,
       delay: 0.48,
       swayAmp: 0.95,
       swayPhase: 3.1,
     },
   ];
 
-  const BUD_POS = { rx: 0.38, ry: 0.37, swayAmp: 0.85, swayPhase: 0.65 };
+  const BUD_POS = { rx: 0.37, ry: 0.36, swayAmp: 0.85, swayPhase: 0.65 };
 
   const state = {
     progress: 0,
@@ -786,163 +781,221 @@
     bakeLocalWithOutline(PAL.leafOutline, outBuf, boundOut);
   }
 
+  function drawBezierPetal(scale, cosR, sinR, spec, colors) {
+    const s = scale;
+    const x0 = 0;
+    const y0 = 0;
+    const c1x = spec.c1[0] * s;
+    const c1y = spec.c1[1] * s;
+    const c2x = spec.c2[0] * s;
+    const c2y = spec.c2[1] * s;
+    const x1 = spec.tip[0] * s;
+    const y1 = spec.tip[1] * s;
+
+    const approxLen = Math.hypot(x1 - x0, y1 - y0) + Math.hypot(c1x, c1y) * 0.4;
+    const uSteps = Math.max(42, Math.ceil(approxLen * 1.1));
+    const maxW = spec.w * s;
+
+    for (let i = 0; i <= uSteps; i++) {
+      const u = i / uSteps;
+      const inv = 1 - u;
+      const inv2 = inv * inv;
+      const u2 = u * u;
+
+      // Cubic Bezier position
+      const bx = 3 * inv2 * u * c1x + 3 * inv * u2 * c2x + u2 * u * x1;
+      const by = 3 * inv2 * u * c1y + 3 * inv * u2 * c2y + u2 * u * y1;
+
+      // Smooth tangent vector along Bezier curve
+      let tx = 3 * inv2 * (c1x - x0) + 6 * inv * u * (c2x - c1x) + 3 * u2 * (x1 - c2x);
+      let ty = 3 * inv2 * (c1y - y0) + 6 * inv * u * (c2y - c1y) + 3 * u2 * (y1 - c2y);
+      const tLen = Math.hypot(tx, ty) || 1;
+      tx /= tLen;
+      ty /= tLen;
+
+      // Rotate into flower orientation
+      const rx = bx * cosR - by * sinR;
+      const ry = bx * sinR + by * cosR;
+      const rtx = tx * cosR - ty * sinR;
+      const rty = tx * sinR + ty * cosR;
+      const nx = -rty;
+      const ny = rtx;
+
+      const halfW = Math.max(0.5, Math.sin(Math.pow(u, 0.72) * Math.PI) * maxW);
+      const wSteps = Math.max(2, Math.ceil(halfW * 1.35));
+      const baseDepth = spec.z0 + (spec.z1 - spec.z0) * u;
+
+      for (let ws = -wSteps; ws <= wSteps; ws++) {
+        const v = (ws / wSteps) * halfW;
+        const distRatio = Math.abs(v) / Math.max(halfW, 0.5);
+        if (distRatio > 1) continue;
+
+        const sx = SPRITE_HALF + rx + nx * v;
+        const sy = SPRITE_HALF + ry + ny * v;
+        const ix = Math.round(sx);
+        const iy = Math.round(sy);
+        const bayer = BAYER_4X4[iy & 3][ix & 3];
+
+        // Gentle concave cup across petal width
+        const cupDepth = baseDepth + (1 - distRatio * distRatio) * 0.28;
+
+        // Golden-hour sunlight from upper-right + delicate longitudinal petal veins
+        const sunExp = ((sx - SPRITE_HALF) * 0.55 - (sy - SPRITE_HALF) * 0.5) / Math.max(18, approxLen);
+        const vein = Math.cos(distRatio * Math.PI * 3.5) * 0.14;
+        const rimBoost = distRatio > 0.72 && sunExp > -0.05 ? 0.12 : 0;
+        const lightScore = sunExp + vein + spec.lightBias + rimBoost - distRatio * 0.12;
+
+        let col;
+        if (u < 0.18) {
+          col = colors.throat;
+        } else if (lightScore > 0.44 + bayer * 0.12) {
+          col = colors.goldRim;
+        } else if (lightScore > 0.23 + bayer * 0.12) {
+          col = colors.gold;
+        } else if (lightScore > 0.04 + bayer * 0.1) {
+          col = colors.bright;
+        } else if (lightScore < -0.22 - bayer * 0.09) {
+          col = colors.shadow;
+        } else {
+          col = colors.mid;
+        }
+
+        putLocalPixel(sx, sy, col, cupDepth);
+      }
+    }
+  }
+
+  function drawCurvedStamen(scale, cosR, sinR, c1, tip, depth, isPistil, unit, colors) {
+    const s = scale;
+    const c1x = c1[0] * s;
+    const c1y = c1[1] * s;
+    const tx = tip[0] * s;
+    const ty = tip[1] * s;
+    const steps = Math.max(18, Math.ceil(Math.hypot(tx, ty) * 1.1));
+    const filW = unit > 2.2 ? 1 : 0;
+
+    for (let i = 1; i <= steps; i++) {
+      const u = i / steps;
+      const inv = 1 - u;
+      const bx = 2 * inv * u * c1x + u * u * tx;
+      const by = 2 * inv * u * c1y + u * u * ty;
+      const px = SPRITE_HALF + (bx * cosR - by * sinR);
+      const py = SPRITE_HALF + (bx * sinR + by * cosR);
+
+      if (u < 0.86 || isPistil) {
+        const col = isPistil ? colors.pistil : colors.fil;
+        putLocalPixel(px, py, col, depth);
+        if (filW) putLocalPixel(px + 1, py, col, depth);
+      }
+    }
+
+    const endX = SPRITE_HALF + (tx * cosR - ty * sinR);
+    const endY = SPRITE_HALF + (tx * sinR + ty * cosR);
+
+    if (isPistil) {
+      const pr = Math.max(1, Math.round(unit * 0.72));
+      for (let dy = -pr; dy <= pr; dy++) {
+        for (let dx = -pr; dx <= pr; dx++) {
+          if (dx * dx + dy * dy <= pr * pr + 0.5) {
+            putLocalPixel(endX + dx, endY + dy, dx < 0 && dy < 0 ? colors.fil : colors.pistil, depth + 0.5);
+          }
+        }
+      }
+    } else {
+      // Plump vertical/angled dark rust-brown lily anther like in lilybunga.jpg
+      const rx = Math.max(1, Math.round(unit * 0.65));
+      const ry = Math.max(2, Math.round(unit * 1.25));
+      for (let dy = -ry; dy <= ry; dy++) {
+        for (let dx = -rx; dx <= rx; dx++) {
+          if ((dx * dx) / (rx * rx + 0.4) + (dy * dy) / (ry * ry + 0.4) <= 1.0) {
+            const col = dx <= 0 && dy < 0 ? colors.antLight : colors.antDark;
+            putLocalPixel(endX + dx, endY + dy, col, depth + 0.6);
+          }
+        }
+      }
+    }
+  }
+
   function buildFullTrumpetLily(opts, unit, outBuf, boundOut) {
     const scale = opts.scale * unit;
     clearLocalBuffer();
 
     const cCalyx = packRGB(PAL.stemDark[0], PAL.stemDark[1], PAL.stemDark[2]);
-    const cr = Math.max(2, Math.round(1.5 * unit));
+    const cr = Math.max(2, Math.round(1.6 * unit));
     for (let dy = -cr; dy <= cr; dy++) {
       for (let dx = -cr; dx <= cr; dx++) {
         putLocalPixel(SPRITE_HALF + dx, SPRITE_HALF + dy, cCalyx, -4);
       }
     }
 
-    const cShadow = packRGB(PAL.petalShadow[0], PAL.petalShadow[1], PAL.petalShadow[2]);
-    const cMid = packRGB(PAL.petalMid[0], PAL.petalMid[1], PAL.petalMid[2]);
-    const cBright = packRGB(PAL.petalBright[0], PAL.petalBright[1], PAL.petalBright[2]);
-    const cGold = packRGB(PAL.petalGold[0], PAL.petalGold[1], PAL.petalGold[2]);
-    const cGoldRim = packRGB(PAL.petalGoldRim[0], PAL.petalGoldRim[1], PAL.petalGoldRim[2]);
-    const cThroat = packRGB(PAL.throat[0], PAL.throat[1], PAL.throat[2]);
-    const cFil = packRGB(PAL.filament[0], PAL.filament[1], PAL.filament[2]);
-    const cAntDark = packRGB(PAL.antherDark[0], PAL.antherDark[1], PAL.antherDark[2]);
-    const cAntLight = packRGB(PAL.antherLight[0], PAL.antherLight[1], PAL.antherLight[2]);
-    const cPistil = packRGB(PAL.pistil[0], PAL.pistil[1], PAL.pistil[2]);
+    const colors = {
+      shadow: packRGB(PAL.petalShadow[0], PAL.petalShadow[1], PAL.petalShadow[2]),
+      mid: packRGB(PAL.petalMid[0], PAL.petalMid[1], PAL.petalMid[2]),
+      bright: packRGB(PAL.petalBright[0], PAL.petalBright[1], PAL.petalBright[2]),
+      gold: packRGB(PAL.petalGold[0], PAL.petalGold[1], PAL.petalGold[2]),
+      goldRim: packRGB(PAL.petalGoldRim[0], PAL.petalGoldRim[1], PAL.petalGoldRim[2]),
+      throat: packRGB(PAL.throat[0], PAL.throat[1], PAL.throat[2]),
+      fil: packRGB(PAL.filament[0], PAL.filament[1], PAL.filament[2]),
+      antDark: packRGB(PAL.antherDark[0], PAL.antherDark[1], PAL.antherDark[2]),
+      antLight: packRGB(PAL.antherLight[0], PAL.antherLight[1], PAL.antherLight[2]),
+      pistil: packRGB(PAL.pistil[0], PAL.pistil[1], PAL.pistil[2]),
+    };
 
-    const tilt = opts.tilt;
-    const cosTilt = Math.cos(tilt);
-    const sinTilt = Math.sin(tilt);
-    const cosRot = Math.cos(opts.rot);
-    const sinRot = Math.sin(opts.rot);
+    const cosR = Math.cos(opts.rot);
+    const sinR = Math.sin(opts.rot);
 
-    for (let pet = 0; pet < 6; pet++) {
-      const isInner = pet % 2 === 1;
-      const azimuth = -Math.PI / 2 + (pet * Math.PI * 2) / 6 + opts.petalOffset;
-      const cosAz = Math.cos(azimuth);
-      const sinAz = Math.sin(azimuth);
+    // Sculpted 3/4 trumpet-lily templates modeled directly on lilybunga.jpg
+    const petals =
+      opts.template === "rightHero"
+        ? [
+            // Back upper-center petal
+            { c1: [4, -14], c2: [12, -24], tip: [22, -30], w: 8.5, z0: 0, z1: -0.4, lightBias: 0.14 },
+            // Iconic arched upper hood petal curving up and left
+            { c1: [-6, -18], c2: [-20, -24], tip: [-36, -14], w: 10.5, z0: 0.2, z1: 0.8, lightBias: 0.28 },
+            // Upper-right flared pointed petal
+            { c1: [12, -10], c2: [26, -14], tip: [38, -7], w: 9.5, z0: 0.1, z1: 0.2, lightBias: 0.16 },
+            // Left rounded trumpet bowl petal
+            { c1: [-12, -4], c2: [-26, 6], tip: [-36, 17], w: 11.2, z0: 0.3, z1: 1.5, lightBias: -0.14 },
+            // Lower-center cup lip
+            { c1: [-3, 10], c2: [3, 20], tip: [8, 27], w: 9.2, z0: 0.5, z1: 1.8, lightBias: -0.1 },
+            // Dramatic lower-right golden waterfall petal
+            { c1: [12, 8], c2: [24, 20], tip: [31, 36], w: 10.8, z0: 0.4, z1: 1.9, lightBias: 0.34 },
+          ]
+        : [
+            // Back-right wing petal
+            { c1: [8, -10], c2: [20, -14], tip: [29, -8], w: 8.2, z0: 0, z1: -0.3, lightBias: 0.14 },
+            // Upper arching petal curving left under the green bud
+            { c1: [-4, -14], c2: [-18, -20], tip: [-32, -14], w: 9.4, z0: 0.1, z1: 0.6, lightBias: 0.24 },
+            // Wide horizontal-left sweeping petal
+            { c1: [-14, -2], c2: [-28, 2], tip: [-40, 10], w: 10.4, z0: 0.2, z1: 1.2, lightBias: 0.04 },
+            // Draped lower-left petal
+            { c1: [-9, 8], c2: [-19, 18], tip: [-26, 28], w: 9.6, z0: 0.4, z1: 1.6, lightBias: -0.14 },
+            // Foreground right trumpet lip
+            { c1: [8, 5], c2: [18, 12], tip: [25, 19], w: 9.4, z0: 0.5, z1: 1.8, lightBias: 0.12 },
+          ];
 
-      const sideX = -sinAz;
-      const sideZ = cosAz;
-      const sideRawY = sideZ * sinTilt;
-      const sideScrX = sideX * cosRot - sideRawY * sinRot;
-      const sideScrY = sideX * sinRot + sideRawY * cosRot;
-      const sideDepth = sideZ * cosTilt;
-
-      const petalLen = (isInner ? 21 : 23) * scale;
-      const maxBend = isInner ? 1.15 : 1.34;
-      const uSteps = Math.max(40, Math.ceil(petalLen * 1.0));
-
-      for (let i = 0; i <= uSteps; i++) {
-        const u = i / uSteps;
-        const recurve = Math.pow(u, 2.0) * (isInner ? 0.36 : 0.5);
-        const bend = maxBend * (0.45 + 0.6 * u) + recurve;
-
-        const r = petalLen * u;
-        const px3 = cosAz * Math.sin(bend) * r;
-        const pz3 = sinAz * Math.sin(bend) * r;
-        const py3 = Math.cos(bend) * r;
-
-        const rawX = px3;
-        const rawY = -(py3 * cosTilt - pz3 * sinTilt);
-        const x = SPRITE_HALF + (rawX * cosRot - rawY * sinRot);
-        const y = SPRITE_HALF + (rawX * sinRot + rawY * cosRot);
-        const baseDepth = (py3 * sinTilt + pz3 * cosTilt) * 0.25 + (isInner ? 0.45 : 0);
-
-        const shapeW = Math.sin(Math.pow(u, 0.72) * Math.PI);
-        const widthScale = (isInner ? 5.0 : 4.5) * scale;
-        const halfW = Math.max(0.45, shapeW * widthScale);
-
-        const wSteps = Math.max(2, Math.ceil(halfW * 1.35));
-        for (let ws = -wSteps; ws <= wSteps; ws++) {
-          const v = (ws / wSteps) * halfW;
-          const distRatio = Math.abs(v) / Math.max(halfW, 0.5);
-          if (distRatio > 1) continue;
-
-          const sx = x + sideScrX * v;
-          const sy = y + sideScrY * v;
-          const ix = Math.round(sx);
-          const iy = Math.round(sy);
-          const bayer = BAYER_4X4[iy & 3][ix & 3];
-
-          const cupDepth = baseDepth + sideDepth * v * 0.06 + (1 - distRatio * distRatio) * 0.25;
-          const sunExp =
-            ((sx - SPRITE_HALF) * 0.62 - (sy - SPRITE_HALF) * 0.48) / Math.max(10, petalLen);
-          const ribWave = Math.cos(distRatio * Math.PI * 3.0) * 0.16;
-          const lightScore = sunExp + ribWave - distRatio * 0.22;
-
-          let col;
-          if (u < 0.25) {
-            col = cThroat;
-          } else if (lightScore > 0.42 + bayer * 0.12) {
-            col = cGoldRim;
-          } else if (lightScore > 0.22 + bayer * 0.12) {
-            col = cGold;
-          } else if (lightScore > 0.04 + bayer * 0.1) {
-            col = cBright;
-          } else if (lightScore < -0.22 - bayer * 0.08 || distRatio > 0.76) {
-            col = cShadow;
-          } else {
-            col = cMid;
-          }
-
-          putLocalPixel(sx, sy, col, cupDepth);
-        }
-      }
+    for (let i = 0; i < petals.length; i++) {
+      drawBezierPetal(scale, cosR, sinR, petals[i], colors);
     }
 
-    const antR = Math.max(1, Math.round(unit * 0.55));
-    for (let s = 0; s < 6; s++) {
-      const az = -Math.PI / 2 + ((s + 0.5) * Math.PI * 2) / 6 + opts.petalOffset;
-      const sLen = 11.8 * scale;
-      const sBend = 0.66;
-
-      const stSteps = Math.max(18, Math.ceil(sLen * 1.1));
-      for (let i = 1; i <= stSteps; i++) {
-        const u = i / stSteps;
-        const r = sLen * u;
-        const pxL = Math.cos(az) * Math.sin(sBend * (0.5 + 0.5 * u)) * r;
-        const pzL = Math.sin(az) * Math.sin(sBend * (0.5 + 0.5 * u)) * r;
-        const pyL = Math.cos(sBend * (0.5 + 0.5 * u)) * r;
-
-        const rawX = pxL;
-        const rawY = -(pyL * cosTilt - pzL * sinTilt);
-        const sx = SPRITE_HALF + (rawX * cosRot - rawY * sinRot);
-        const sy = SPRITE_HALF + (rawX * sinRot + rawY * cosRot);
-        const depth = (pyL * sinTilt + pzL * cosTilt) * 0.25 + 3.2;
-
-        if (u < 0.84) {
-          putLocalPixel(sx, sy, cFil, depth);
-          if (unit > 2.4) putLocalPixel(sx + 1, sy, cFil, depth);
-        } else {
-          const colA = u < 0.92 ? cAntLight : cAntDark;
-          for (let ay = -antR; ay <= antR; ay++) {
-            for (let ax = -antR; ax <= antR; ax++) {
-              if (ax * ax + ay * ay <= antR * antR + 1) {
-                putLocalPixel(sx + ax, sy + ay, ax < 0 && ay < 0 ? colA : cAntDark, depth + 0.4);
-              }
-            }
-          }
-        }
-      }
-    }
-
-    const pLen = 12 * scale;
-    const pX = SPRITE_HALF - Math.sin(0.26 * cosRot) * pLen * 0.12;
-    const pY = SPRITE_HALF - pLen * Math.sin(tilt + 0.24) * 0.48;
-    const pSteps = Math.max(16, Math.ceil(pLen * 1.1));
-    for (let i = 1; i <= pSteps; i++) {
-      const u = i / pSteps;
-      const px = SPRITE_HALF + (pX - SPRITE_HALF) * u;
-      const py = SPRITE_HALF + (pY - SPRITE_HALF) * u;
-      putLocalPixel(px, py, cPistil, 3.4);
-      if (unit > 2.4) putLocalPixel(px + 1, py, cPistil, 3.4);
-    }
-    for (let ay = -antR; ay <= antR; ay++) {
-      for (let ax = -antR; ax <= antR; ax++) {
-        if (ax * ax + ay * ay <= antR * antR) {
-          putLocalPixel(pX + ax, pY + ay, ax < 0 && ay < 0 ? cFil : cPistil, 3.7);
-        }
-      }
+    if (opts.template === "rightHero") {
+      const stamens = [
+        { c1: [8, -4], tip: [12, -16], pistil: false },
+        { c1: [10, -3], tip: [16, -15], pistil: false },
+        { c1: [12, -1], tip: [22, -12], pistil: false },
+        { c1: [11, 1], tip: [19, -7], pistil: false },
+        { c1: [8, 2], tip: [15, -4], pistil: false },
+        { c1: [12, -5], tip: [22, -18], pistil: true },
+      ];
+      stamens.forEach((st) => drawCurvedStamen(scale, cosR, sinR, st.c1, st.tip, 3.2, st.pistil, unit, colors));
+    } else {
+      const stamens = [
+        { c1: [-8, -3], tip: [-15, -10], pistil: false },
+        { c1: [-10, -1], tip: [-18, -6], pistil: false },
+        { c1: [-8, 1], tip: [-15, 1], pistil: false },
+        { c1: [-10, -4], tip: [-19, -12], pistil: true },
+      ];
+      stamens.forEach((st) => drawCurvedStamen(scale, cosR, sinR, st.c1, st.tip, 3.2, st.pistil, unit, colors));
     }
 
     bakeLocalWithOutline(PAL.outline, outBuf, boundOut);

@@ -98,8 +98,8 @@
     },
   };
 
-  const SPRITE_SIZE = 440;
-  const SPRITE_HALF = 220;
+  const SPRITE_SIZE = 280;
+  const SPRITE_HALF = 140;
   const localColor = new Uint32Array(SPRITE_SIZE * SPRITE_SIZE);
   const localDepth = new Float32Array(SPRITE_SIZE * SPRITE_SIZE).fill(-9999);
   let lMinX = SPRITE_SIZE;
@@ -225,10 +225,11 @@
   function resizeGrid() {
     const vw = window.innerWidth || 360;
     const vh = window.innerHeight || 640;
-    // Ultra-crisp native 1px scale on phones (~300-420px wide) so every petal looks sharp
-    const pixelScale = Math.max(1, Math.floor(Math.min(vw, vh) / 300));
-    const nextW = Math.max(240, Math.ceil(vw / pixelScale));
-    const nextH = Math.max(240, Math.ceil(vh / pixelScale));
+    // Balanced sweet spot (~240px shortest side): sharper than 180px, clearly pixel-art vs 360px+
+    const minDim = Math.min(vw, vh);
+    const targetMin = 240;
+    const nextW = Math.max(220, Math.round((vw / minDim) * targetMin));
+    const nextH = Math.max(220, Math.round((vh / minDim) * targetMin));
 
     if (!imageData || nextW !== gridW || nextH !== gridH) {
       gridW = nextW;

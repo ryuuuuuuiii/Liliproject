@@ -1,11 +1,11 @@
 # Bunga Lili Pixel Art — "Maaf ya Ulann channnn"
 
-Animasi web full-layar **bunga lili pixel art** bernuansa *golden hour* tanpa tombol mengganggu — cukup ketuk layar untuk memunculkan tangkai melengkung dari kiri, bunga lili besar yang mekar dengan animasi *unfold* yang mulus, serta ucapan **"Maaf ya Ulann channnn"** di bagian atas.
+Animasi web full-layar **bunga lili pixel art** berbasis hasil konversi [lilybunga-pixel.jpg](lilybunga-pixel.jpg) dengan gaya *chunky 16-bit pixel art* (`180×320`), palet senja hangat, *Bayer dithering*, dan pola *halftone*.
 
 ## Fitur
-- **Layar Bersih Tanpa Tombol:** Hanya tampil instruksi **"Ketuk layar untuk mekar"** di awal; begitu diklik, instruksi menghilang.
-- **Tangkai Dulu → Baru Bunga Mekar Halus:** Tangkai & daun melengkung tumbuh dari sisi kiri bawah hingga selesai, lalu kuncup hijau dan 5 bunga lili besar mekar dengan animasi *spring-unfold* lembut dan terus bergoyang pelan.
-- **Ucapan Berbarengan dengan Bunga:** Teks **"Maaf ya Ulann channnn"** muncul *smooth* bersamaan dengan mekarnya bunga.
+- **Mulai dari Dinding Kosong:** Saat dibuka hanya terlihat dinding cokelat hangat dengan berkas cahaya jendela senja di kanan atas serta instruksi **"Ketuk layar untuk mekar"**.
+- **Tangkai Dulu → Baru Bunga Mekar:** Saat layar disentuh, batang dan daun tumbuh naik terlebih dahulu, lalu kuncup hijau dan bunga-bunga lili mekar menjadi tampilan persis [lilybunga-pixel.jpg](lilybunga-pixel.jpg) yang bergoyang lembut.
+- **Ucapan Bersamaan dengan Bunga:** Teks **"Maaf ya Ulann channnn"** muncul *smooth* di bagian atas bersamaan dengan mekarnya bunga.
 
 ## Cara Menjalankan Lokal
 ```bash

@@ -98,8 +98,8 @@
     },
   };
 
-  const SPRITE_SIZE = 280;
-  const SPRITE_HALF = 140;
+  const SPRITE_SIZE = 240;
+  const SPRITE_HALF = 120;
   const localColor = new Uint32Array(SPRITE_SIZE * SPRITE_SIZE);
   const localDepth = new Float32Array(SPRITE_SIZE * SPRITE_SIZE).fill(-9999);
   let lMinX = SPRITE_SIZE;
@@ -225,11 +225,10 @@
   function resizeGrid() {
     const vw = window.innerWidth || 360;
     const vh = window.innerHeight || 640;
-    // Balanced sweet spot (~240px shortest side): sharper than 180px, clearly pixel-art vs 360px+
-    const minDim = Math.min(vw, vh);
-    const targetMin = 240;
-    const nextW = Math.max(220, Math.round((vw / minDim) * targetMin));
-    const nextH = Math.max(220, Math.round((vh / minDim) * targetMin));
+    // Finer pixel scale (~2px on phones) with minimum 160px grid
+    const pixelScale = Math.max(2, Math.floor(Math.min(vw, vh) / 180));
+    const nextW = Math.max(160, Math.ceil(vw / pixelScale));
+    const nextH = Math.max(160, Math.ceil(vh / pixelScale));
 
     if (!imageData || nextW !== gridW || nextH !== gridH) {
       gridW = nextW;
@@ -1107,21 +1106,23 @@
     }
 
     const p = state.isSunset ? PAL.sunset : PAL.night;
-    const unit = Math.max(2.2, Math.min(4.8, Math.min(gridW, gridH) / 92));
+    const unit = Math.max(1.4, Math.min(2.8, Math.min(gridW, gridH) / 92));
 
     frameBuf.set(bgCache);
 
     const smoothProg = 0.5 - 0.5 * Math.cos(Math.PI * state.progress);
     const textPhase = Math.max(0, Math.min(1, (smoothProg - 0.44) / 0.56));
-    dedicationText.style.opacity = textPhase.toFixed(3);
-    dedicationText.style.transform = `translateY(${((1 - textPhase) * 6).toFixed(1)}px)`;
+    const textEase = 1 - Math.pow(1 - textPhase, 2.2);
+    const textFloat = textPhase > 0.01 ? Math.sin(timeSec * 0.9) * 1.6 * textEase : 0;
+    dedicationText.style.opacity = textEase.toFixed(3);
+    dedicationText.style.transform = `translateY(${((1 - textEase) * 10 + textFloat).toFixed(2)}px) scale(${(0.95 + 0.05 * textEase).toFixed(4)})`;
 
     if (state.progress > 0.002) {
       // Phase 1 (0..0.44): Stems & leaves grow first from left bottom and finish completely
       const stemGrow = Math.min(1, smoothProg / 0.44);
       const leafGrow = Math.max(0, Math.min(1, (smoothProg - 0.05) / 0.39));
 
-      const swayScale = unit * 0.55;
+      const swayScale = unit * 0.85;
       const swayOffsets = [
         getSwayOffset(timeSec, LILY_CONFIGS[0].swayAmp * swayScale, LILY_CONFIGS[0].swayPhase),
         getSwayOffset(timeSec, LILY_CONFIGS[1].swayAmp * swayScale, LILY_CONFIGS[1].swayPhase),

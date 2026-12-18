@@ -10,7 +10,6 @@
   const statusText = document.getElementById("statusText");
   const controlsNav = document.querySelector(".hud-controls");
 
-  // Detect endianness once for safe 32-bit ImageData pixel writes
   const IS_LE = new Uint8Array(new Uint32Array([0x0a0b0c0d]).buffer)[0] === 0x0d;
 
   function packRGB(r, g, b) {
@@ -28,7 +27,6 @@
     ];
   }
 
-  // Ordered 4x4 Bayer matrix normalized to [0, 1) for silky pixel-art dithering
   const BAYER_4X4 = [
     [0 / 16, 8 / 16, 2 / 16, 10 / 16],
     [12 / 16, 4 / 16, 14 / 16, 6 / 16],
@@ -36,7 +34,6 @@
     [15 / 16, 7 / 16, 13 / 16, 5 / 16],
   ];
 
-  // Pre-packed colors for sunset (matching lilybunga.jpg) and night themes
   const PAL = {
     sunset: {
       wallDark: [110, 92, 78],
@@ -101,28 +98,73 @@
     },
   };
 
+  // Larger sprite buffer so huge screen-filling lilies never clip
+  const SPRITE_SIZE = 160;
+  const SPRITE_HALF = 80;
+  const localColor = new Uint32Array(SPRITE_SIZE * SPRITE_SIZE);
+  const localDepth = new Float32Array(SPRITE_SIZE * SPRITE_SIZE);
+
+  // Pre-baked static sprite caches (with outline already merged) for ultra-lightweight swaying!
+  // 0: upper-left lily, 1: mid-left lily, 2: tall green bud, 3: hero lily
+  const bakedSprites = [
+    new Uint32Array(SPRITE_SIZE * SPRITE_SIZE),
+    new Uint32Array(SPRITE_SIZE * SPRITE_SIZE),
+    new Uint32Array(SPRITE_SIZE * SPRITE_SIZE),
+    new Uint32Array(SPRITE_SIZE * SPRITE_SIZE),
+  ];
+
   let gridW = 130;
   let gridH = 220;
   let imageData = null;
   let frameBuf = null;
   let bgCache = null;
-  let bloomedCache = null;
+  let leavesCache = null;
   let sceneColor = null;
   let sceneDepth = null;
 
-  // Compact local sprite buffer for per-flower outline & 3D self-overlap
-  const SPRITE_SIZE = 128;
-  const SPRITE_HALF = 64;
-  const localColor = new Uint32Array(SPRITE_SIZE * SPRITE_SIZE);
-  const localDepth = new Float32Array(SPRITE_SIZE * SPRITE_SIZE);
+  const LILY_CONFIGS = [
+    {
+      rx: 0.11,
+      ry: 0.3,
+      scale: 1.12,
+      rot: -0.58,
+      tilt: 0.54,
+      petalOffset: 0.2,
+      delay: 0.5,
+      swayAmp: 1.5,
+      swayPhase: 0.3,
+    },
+    {
+      rx: 0.23,
+      ry: 0.49,
+      scale: 1.42,
+      rot: -0.82,
+      tilt: 0.46,
+      petalOffset: -0.14,
+      delay: 0.47,
+      swayAmp: 1.9,
+      swayPhase: 1.2,
+    },
+    {
+      rx: 0.67,
+      ry: 0.55,
+      scale: 1.82,
+      rot: 0.38,
+      tilt: 0.5,
+      petalOffset: 0.1,
+      delay: 0.44,
+      swayAmp: 2.3,
+      swayPhase: 2.0,
+    },
+  ];
 
   const state = {
     progress: 0,
     targetProgress: 0,
     isSunset: true,
     soundEnabled: true,
-    pulse: 0,
-    cacheValidForBloomed: false,
+    wobble: 0,
+    bakedReady: false,
     particles: [],
     dustMotes: Array.from({ length: 16 }, (_, i) => ({
       rx: ((i * 29 + 11) % 92) / 100 + 0.04,
@@ -140,10 +182,10 @@
     imageData = ctx.createImageData(gridW, gridH);
     frameBuf = new Uint32Array(imageData.data.buffer);
     bgCache = new Uint32Array(gridW * gridH);
-    bloomedCache = new Uint32Array(gridW * gridH);
+    leavesCache = new Uint32Array(gridW * gridH);
     sceneColor = new Uint32Array(gridW * gridH);
     sceneDepth = new Float32Array(gridW * gridH);
-    state.cacheValidForBloomed = false;
+    state.bakedReady = false;
     bakeBackground();
   }
 
@@ -177,17 +219,13 @@
         let rgb;
 
         if (state.isSunset) {
-          // Warm taupe-beige wall gradient matching lilybunga.jpg
           const grad = Math.max(0, Math.min(1, nx * 0.56 + (1 - ny) * 0.44));
           if (grad < 0.5) {
-            const t = grad * 2;
-            rgb = t > threshold ? p.wallMid : p.wallDark;
+            rgb = grad * 2 > threshold ? p.wallMid : p.wallDark;
           } else {
-            const t = (grad - 0.5) * 2;
-            rgb = t > threshold ? p.wallWarm : p.wallMid;
+            rgb = (grad - 0.5) * 2 > threshold ? p.wallWarm : p.wallMid;
           }
 
-          // Soft diagonal golden window-light beam on the upper-right
           const beamLeft = 0.86 - ny * 0.14;
           const beamRight = 1.02;
           const beamTop = 0.03 + (1 - nx) * 0.1;
@@ -201,7 +239,6 @@
               (beamBottom - ny) / 0.06
             );
 
-            // Soft diagonal window-mullion shadow & leaf silhouette on far right
             const inMullion = ny > 0.34 - (1 - nx) * 0.06 && ny < 0.4 - (1 - nx) * 0.06;
             const inCornerShadow = nx > 0.93 && ny > 0.41 && ny < 0.53;
 
@@ -215,18 +252,17 @@
             }
           }
         } else {
-          const grad = ny;
-          if (grad < 0.5) {
-            rgb = grad * 2 > threshold ? p.skyMid : p.skyTop;
+          if (ny < 0.5) {
+            rgb = ny * 2 > threshold ? p.skyMid : p.skyTop;
           } else {
-            rgb = (grad - 0.5) * 2 > threshold ? p.skyLow : p.skyMid;
+            rgb = (ny - 0.5) * 2 > threshold ? p.skyLow : p.skyMid;
           }
         }
 
         bgCache[rowOffset + x] = packRGB(rgb[0], rgb[1], rgb[2]);
       }
     }
-    state.cacheValidForBloomed = false;
+    state.bakedReady = false;
   }
 
   let audioCtx = null;
@@ -284,14 +320,13 @@
 
     if (state.targetProgress < 0.5) {
       state.targetProgress = 1;
-      state.pulse = 1;
-      state.cacheValidForBloomed = false;
-      spawnSparkles(20, gridW * 0.58, gridH * 0.52, 34, 34);
-      playChime([440.0, 554.37, 659.25, 880.0], 0.07);
+      state.wobble = 1;
+      state.bakedReady = false;
+      spawnSparkles(18, gridW * 0.35, gridH * 0.75, 36, 36);
+      playChime([392.0, 493.88, 587.33, 783.99], 0.08);
     } else {
-      state.pulse = 1;
-      state.cacheValidForBloomed = false;
-      spawnSparkles(14, gridW * 0.62, gridH * 0.54, 28, 28);
+      state.wobble = 1;
+      spawnSparkles(16, gridW * 0.58, gridH * 0.52, 34, 30);
       playChime([659.25, 880.0, 1108.73], 0.055);
     }
     syncUI();
@@ -299,11 +334,11 @@
 
   function toggleBloomButton() {
     if (state.targetProgress < 0.5) {
-      triggerFromScreen(gridW * 0.6, gridH * 0.55);
+      triggerFromScreen(gridW * 0.5, gridH * 0.6);
     } else {
       state.targetProgress = 0;
-      state.pulse = 0.35;
-      state.cacheValidForBloomed = false;
+      state.wobble = 0.4;
+      state.bakedReady = false;
       playChime([659.25, 554.37, 440.0], 0.055);
       syncUI();
     }
@@ -316,7 +351,10 @@
         hudTop.classList.add("is-hidden");
       } else {
         hudTop.classList.remove("is-hidden");
-        statusText.textContent = "Bunga lili sedang mekar...";
+        statusText.textContent =
+          state.progress < 0.44
+            ? "Tangkai sedang tumbuh..."
+            : "Bunga lili sedang mekar...";
       }
     } else {
       toggleBloomBtn.textContent = "MEKAR";
@@ -328,6 +366,15 @@
     skyBtn.textContent = state.isSunset ? "SENJA" : "MALAM";
     soundBtn.textContent = state.soundEnabled ? "SUARA: ON" : "SUARA: OFF";
     document.body.className = state.isSunset ? "theme-sunset" : "theme-night";
+  }
+
+  function getSwayOffset(timeSec, amp, phase) {
+    const breeze = Math.sin(timeSec * 1.45 + phase) * amp;
+    const hitWobble = Math.sin(timeSec * 8.5 + phase) * state.wobble * (amp * 1.6);
+    return {
+      dx: breeze + hitWobble,
+      dy: Math.cos(timeSec * 1.2 + phase) * (amp * 0.35),
+    };
   }
 
   function putScenePixel(x, y, col, depth) {
@@ -352,9 +399,10 @@
     }
   }
 
+  // Curved stem sweeping gracefully from bottom-left of screen up to swaying flower tip
   function drawCurvedStem(x0, y0, cx, cy, x1, y1, grow, thickness, depth, p) {
     if (grow <= 0.01) return;
-    const steps = 44;
+    const steps = 46;
     const maxStep = (steps * grow) | 0;
     const colDark = packRGB(p.stemDark[0], p.stemDark[1], p.stemDark[2]);
     const colLight = packRGB(p.stemLight[0], p.stemLight[1], p.stemLight[2]);
@@ -372,7 +420,7 @@
 
   function drawArchingLeaf(bx, by, angle, len, curl, grow, depth, maxHalfW, p) {
     if (grow <= 0.01) return;
-    const steps = 32;
+    const steps = 34;
     const maxStep = (steps * grow) | 0;
     const colShadow = packRGB(p.leafShadow[0], p.leafShadow[1], p.leafShadow[2]);
     const colMid = packRGB(p.leafMid[0], p.leafMid[1], p.leafMid[2]);
@@ -395,7 +443,6 @@
         if (Math.abs(v) > halfW) continue;
         const px = cx + nx * v;
         const py = cy + ny * v;
-        // Top/right edges catch warm sunset rim light
         const lightVal = (-ny * v * 0.8 + nx * v * 0.5) / Math.max(0.5, halfW);
         let col = colMid;
         if (lightVal > 0.35) col = colRim;
@@ -405,53 +452,122 @@
     }
   }
 
-  function drawFoliageLayer(unit, p) {
-    const foliageGrow = Math.min(1, state.progress / 0.5);
-    if (foliageGrow <= 0.01) return;
-
-    const easeF = 1 - Math.pow(1 - foliageGrow, 2.2);
+  function renderLeavesToBuffer(leafGrow, unit, p, timeSec, targetBuf) {
     sceneColor.fill(0);
     sceneDepth.fill(-9999);
 
-    // Main stems matching lilybunga.jpg angles
-    drawCurvedStem(gridW * 0.56, gridH + 2, gridW * 0.62, gridH * 0.78, gridW * 0.68, gridH * 0.57, easeF, 2.4, -5, p);
-    drawCurvedStem(gridW * 0.34, gridH + 2, gridW * 0.37, gridH * 0.66, gridW * 0.39, gridH * 0.35, easeF, 2.3, -4, p);
-    drawCurvedStem(gridW * 0.16, gridH + 2, gridW * 0.18, gridH * 0.74, gridW * 0.2, gridH * 0.51, easeF, 2.1, -6, p);
-    drawCurvedStem(gridW * 0.09, gridH + 2, gridW * 0.1, gridH * 0.64, gridW * 0.1, gridH * 0.33, easeF, 2.0, -7, p);
+    if (leafGrow > 0.01) {
+      const easeL = 1 - Math.pow(1 - leafGrow, 2.2);
+      const leafSway = Math.sin(timeSec * 1.25) * 0.03 * easeL;
 
-    const leafGrow = Math.max(0, Math.min(1, (state.progress - 0.05) / 0.5));
-    const easeL = 1 - Math.pow(1 - leafGrow, 2);
+      // Sweeping leaves curving from lower-left across the lower screen
+      const leaves = [
+        { bx: 0.12, by: 0.88, angle: -0.52, len: 78, curl: 0.72, w: 5.2, d: -1.2 },
+        { bx: 0.18, by: 0.96, angle: -0.32, len: 68, curl: 0.56, w: 4.6, d: -1.0 },
+        { bx: 0.06, by: 0.76, angle: -0.68, curl: 0.68, len: 62, w: 4.3, d: -2.0 },
+        { bx: 0.04, by: 0.94, angle: -1.05, curl: 0.58, len: 52, w: 4.0, d: -2.4 },
+        { bx: 0.08, by: 0.66, angle: -2.35, curl: -0.4, len: 36, w: 3.4, d: -3.5 },
+        { bx: 0.16, by: 0.99, angle: -2.15, curl: -0.44, len: 42, w: 3.8, d: -3.0 },
+        { bx: 0.34, by: 0.82, angle: -0.38, curl: 0.62, len: 58, w: 4.2, d: -1.6 },
+        { bx: 0.44, by: 0.93, angle: -0.05, curl: 0.42, len: 46, w: 3.8, d: -1.3 },
+        { bx: -0.02, by: 0.88, angle: -1.55, curl: -0.45, len: 34, w: 3.4, d: -3.8 },
+      ];
 
-    // Broad arching leaves below the blooms (prominent sunlit lower-right leaf like lilybunga.jpg)
-    const leaves = [
-      { bx: 0.36, by: 0.88, angle: -0.42, len: 64, curl: 0.72, w: 4.6, d: -1.2 },
-      { bx: 0.44, by: 0.96, angle: -0.24, len: 52, curl: 0.52, w: 4.0, d: -1.0 },
-      { bx: 0.28, by: 0.78, angle: -0.68, curl: 0.64, len: 52, w: 3.9, d: -2.0 },
-      { bx: 0.24, by: 0.94, angle: -1.02, curl: 0.56, len: 46, w: 3.8, d: -2.4 },
-      { bx: 0.18, by: 0.84, angle: -2.55, curl: -0.42, len: 38, w: 3.5, d: -3.5 },
-      { bx: 0.12, by: 0.72, angle: -2.35, curl: -0.38, len: 34, w: 3.2, d: -4.2 },
-      { bx: 0.28, by: 0.99, angle: -2.25, curl: -0.44, len: 40, w: 3.6, d: -3.0 },
-      { bx: 0.48, by: 0.74, angle: -0.32, curl: 0.6, len: 44, w: 3.5, d: -2.2 },
-      { bx: 0.58, by: 0.92, angle: 0.12, curl: 0.38, len: 38, w: 3.4, d: -1.4 },
-      { bx: 0.06, by: 0.94, angle: -1.85, curl: -0.48, len: 32, w: 3.2, d: -3.8 },
-    ];
-
-    for (let i = 0; i < leaves.length; i++) {
-      const lf = leaves[i];
-      drawArchingLeaf(
-        gridW * lf.bx,
-        gridH * lf.by,
-        lf.angle,
-        lf.len * unit,
-        lf.curl,
-        easeL,
-        lf.d,
-        lf.w * unit,
-        p
-      );
+      for (let i = 0; i < leaves.length; i++) {
+        const lf = leaves[i];
+        drawArchingLeaf(
+          gridW * lf.bx,
+          gridH * lf.by,
+          lf.angle + leafSway,
+          lf.len * unit,
+          lf.curl,
+          easeL,
+          lf.d,
+          lf.w * unit,
+          p
+        );
+      }
     }
 
-    // Blit foliage to frameBuf with crisp dark-olive edge contour
+    const outline = p.leafOutline;
+    for (let y = 0; y < gridH; y++) {
+      const row = y * gridW;
+      for (let x = 0; x < gridW; x++) {
+        const idx = row + x;
+        const col = sceneColor[idx];
+        if (col !== 0) {
+          targetBuf[idx] = col;
+        } else if (
+          (x > 0 && sceneColor[idx - 1] !== 0) ||
+          (x < gridW - 1 && sceneColor[idx + 1] !== 0) ||
+          (y > 0 && sceneColor[idx - gridW] !== 0) ||
+          (y < gridH - 1 && sceneColor[idx + gridW] !== 0)
+        ) {
+          targetBuf[idx] = outline;
+        } else {
+          targetBuf[idx] = 0;
+        }
+      }
+    }
+  }
+
+  function renderDynamicStems(stemGrow, p, swayOffsets) {
+    if (stemGrow <= 0.01) return;
+    const easeF = 1 - Math.pow(1 - stemGrow, 2.2);
+
+    sceneColor.fill(0);
+    sceneDepth.fill(-9999);
+
+    // 4 stems sweeping diagonally/curved from bottom-left of screen to each head
+    drawCurvedStem(
+      gridW * 0.14,
+      gridH + 2,
+      gridW * 0.44,
+      gridH * 0.78,
+      gridW * LILY_CONFIGS[2].rx + swayOffsets[2].dx,
+      gridH * LILY_CONFIGS[2].ry + swayOffsets[2].dy,
+      easeF,
+      2.8,
+      -5,
+      p
+    );
+    drawCurvedStem(
+      gridW * 0.08,
+      gridH + 2,
+      gridW * 0.22,
+      gridH * 0.66,
+      gridW * 0.37 + swayOffsets[3].dx,
+      gridH * 0.36 + swayOffsets[3].dy,
+      easeF,
+      2.6,
+      -4,
+      p
+    );
+    drawCurvedStem(
+      gridW * 0.02,
+      gridH + 2,
+      gridW * 0.08,
+      gridH * 0.72,
+      gridW * LILY_CONFIGS[1].rx + swayOffsets[1].dx,
+      gridH * LILY_CONFIGS[1].ry + swayOffsets[1].dy,
+      easeF,
+      2.3,
+      -6,
+      p
+    );
+    drawCurvedStem(
+      -gridW * 0.02,
+      gridH + 2,
+      gridW * 0.02,
+      gridH * 0.62,
+      gridW * LILY_CONFIGS[0].rx + swayOffsets[0].dx,
+      gridH * LILY_CONFIGS[0].ry + swayOffsets[0].dy,
+      easeF,
+      2.1,
+      -7,
+      p
+    );
+
     const outline = p.leafOutline;
     for (let y = 0; y < gridH; y++) {
       const row = y * gridW;
@@ -472,7 +588,29 @@
     }
   }
 
-  function stampLocalToFrame(dstCx, dstCy, outlineCol) {
+  function bakeLocalWithOutline(outlineCol, outBuf) {
+    for (let y = 0; y < SPRITE_SIZE; y++) {
+      const row = y * SPRITE_SIZE;
+      for (let x = 0; x < SPRITE_SIZE; x++) {
+        const idx = row + x;
+        const col = localColor[idx];
+        if (col !== 0) {
+          outBuf[idx] = col;
+        } else if (
+          (x > 0 && localColor[idx - 1] !== 0) ||
+          (x < SPRITE_SIZE - 1 && localColor[idx + 1] !== 0) ||
+          (y > 0 && localColor[idx - SPRITE_SIZE] !== 0) ||
+          (y < SPRITE_SIZE - 1 && localColor[idx + SPRITE_SIZE] !== 0)
+        ) {
+          outBuf[idx] = outlineCol;
+        } else {
+          outBuf[idx] = 0;
+        }
+      }
+    }
+  }
+
+  function blitSpriteBuffer(srcBuf, dstCx, dstCy) {
     const ox = Math.round(dstCx) - SPRITE_HALF;
     const oy = Math.round(dstCy) - SPRITE_HALF;
 
@@ -485,35 +623,22 @@
       for (let x = 0; x < SPRITE_SIZE; x++) {
         const gx = ox + x;
         if (gx < 0 || gx >= gridW) continue;
-        const sIdx = srcRow + x;
-        const col = localColor[sIdx];
+        const col = srcBuf[srcRow + x];
         if (col !== 0) {
           frameBuf[dstRow + gx] = col;
-        } else if (
-          (x > 0 && localColor[sIdx - 1] !== 0) ||
-          (x < SPRITE_SIZE - 1 && localColor[sIdx + 1] !== 0) ||
-          (y > 0 && localColor[sIdx - SPRITE_SIZE] !== 0) ||
-          (y < SPRITE_SIZE - 1 && localColor[sIdx + SPRITE_SIZE] !== 0)
-        ) {
-          frameBuf[dstRow + gx] = outlineCol;
         }
       }
     }
   }
 
-  function drawTallGreenBud(unit, p) {
-    const prog = Math.max(0, Math.min(1, (state.progress - 0.14) / 0.55));
-    if (prog <= 0.01) return;
-
+  function buildTallGreenBud(prog, unit, p, outBuf) {
     const ease = 1 - Math.pow(1 - prog, 2.5);
-    const baseX = gridW * 0.39;
-    const baseY = gridH * 0.35;
 
     localColor.fill(0);
     localDepth.fill(-9999);
 
-    const budLen = 30 * unit * (0.25 + 0.75 * ease);
-    const maxW = 5.8 * unit * (0.4 + 0.6 * ease);
+    const budLen = 38 * unit * (0.2 + 0.8 * ease);
+    const maxW = 7.4 * unit * (0.35 + 0.65 * ease);
     const tiltAngle = -Math.PI / 2 + 0.14;
     const cosA = Math.cos(tiltAngle);
     const sinA = Math.sin(tiltAngle);
@@ -525,8 +650,8 @@
     const cRim = packRGB(p.budRim[0], p.budRim[1], p.budRim[2]);
     const cTip = packRGB(p.budTip[0], p.budTip[1], p.budTip[2]);
 
-    for (let i = 0; i <= 40; i++) {
-      const u = i / 40;
+    for (let i = 0; i <= 44; i++) {
+      const u = i / 44;
       const dist = budLen * u;
       const cx = SPRITE_HALF + cosA * dist;
       const cy = SPRITE_HALF + sinA * dist;
@@ -539,7 +664,6 @@
         const px = cx + nx * v;
         const py = cy + ny * v;
         const ratio = v / Math.max(halfW, 0.5);
-        // Vertical fluted bud ridges just like lilybunga.jpg
         const rib = Math.sin(ratio * Math.PI * 3.5);
         const light = ratio * 0.75 + rib * 0.25;
 
@@ -551,20 +675,16 @@
     }
 
     putLocalPixel(SPRITE_HALF + cosA * budLen, SPRITE_HALF + sinA * budLen, cTip, 2);
-    stampLocalToFrame(baseX, baseY, p.leafOutline);
+    bakeLocalWithOutline(p.leafOutline, outBuf);
   }
 
-  function drawTrumpetLily(opts, unit, p) {
-    const localProg = Math.max(0, Math.min(1, (state.progress - opts.delay) / (1 - opts.delay)));
-    if (localProg <= 0.01) return;
-
-    const sprout = Math.min(1, localProg / 0.25);
+  function buildTrumpetLily(opts, localProg, unit, p, outBuf) {
+    const sprout = Math.min(1, localProg / 0.24);
     const sproutEase = 1 - Math.pow(1 - sprout, 2);
     const bloomRaw = Math.max(0, Math.min(1, (localProg - 0.14) / 0.86));
     const ease = 1 - Math.pow(1 - bloomRaw, 3);
 
-    const pulseScale = 1 + Math.sin(state.pulse * Math.PI) * 0.04;
-    const scale = opts.scale * unit * (0.28 + 0.72 * sproutEase) * pulseScale;
+    const scale = opts.scale * unit * (0.24 + 0.76 * sproutEase);
 
     localColor.fill(0);
     localDepth.fill(-9999);
@@ -600,7 +720,7 @@
       const maxBend = isInner ? 1.15 : 1.34;
       const closedBend = isInner ? 0.08 : 0.14;
 
-      const uSteps = 28;
+      const uSteps = 30;
       for (let i = 0; i <= uSteps; i++) {
         const u = i / uSteps;
         const bendBase = closedBend + (maxBend - closedBend) * ease;
@@ -642,7 +762,6 @@
           const iy = sy | 0;
           const bayer = BAYER_4X4[iy & 3][ix & 3];
 
-          // Golden sunlight hits upper/right surfaces & raised petal ribs
           const sunExp =
             ((sx - SPRITE_HALF) * 0.62 - (sy - SPRITE_HALF) * 0.48) / Math.max(12, petalLen);
           const ribWave = Math.cos(distRatio * Math.PI * 3.0) * 0.16;
@@ -670,7 +789,6 @@
       }
     }
 
-    // 6 slender pale-green filaments + dark rust-brown lily anthers
     if (ease > 0.25) {
       const stGrow = Math.min(1, (ease - 0.25) / 0.75);
       for (let s = 0; s < 6; s++) {
@@ -716,42 +834,17 @@
       putLocalPixel(pX + 1, pY, cPistil, 3.6);
     }
 
-    stampLocalToFrame(gridW * opts.rx, gridH * opts.ry, p.outline);
+    bakeLocalWithOutline(p.outline, outBuf);
   }
 
-  function renderFullComposition() {
-    const p = state.isSunset ? PAL.sunset : PAL.night;
-    const unit = Math.max(0.88, Math.min(1.5, Math.min(gridW, gridH) / 132));
-
-    frameBuf.set(bgCache);
-
-    if (state.progress > 0.002) {
-      drawFoliageLayer(unit, p);
-
-      // Upper-left lily peeking at upper left
-      drawTrumpetLily(
-        { rx: 0.1, ry: 0.32, scale: 0.86, rot: -0.58, tilt: 0.56, petalOffset: 0.2, delay: 0.24 },
-        unit,
-        p
-      );
-
-      // Mid-left overlapping lily
-      drawTrumpetLily(
-        { rx: 0.21, ry: 0.5, scale: 1.08, rot: -0.86, tilt: 0.46, petalOffset: -0.14, delay: 0.18 },
-        unit,
-        p
-      );
-
-      // Tall prominent ribbed green lily bud in upper-center
-      drawTallGreenBud(unit, p);
-
-      // Hero foreground golden-hour lily on right-center
-      drawTrumpetLily(
-        { rx: 0.68, ry: 0.57, scale: 1.4, rot: 0.4, tilt: 0.5, petalOffset: 0.1, delay: 0.1 },
-        unit,
-        p
-      );
-    }
+  function ensureBakedReady(unit, p, timeSec) {
+    if (state.bakedReady) return;
+    renderLeavesToBuffer(1, unit, p, timeSec, leavesCache);
+    buildTrumpetLily(LILY_CONFIGS[0], 1, unit, p, bakedSprites[0]);
+    buildTrumpetLily(LILY_CONFIGS[1], 1, unit, p, bakedSprites[1]);
+    buildTallGreenBud(1, unit, p, bakedSprites[2]);
+    buildTrumpetLily(LILY_CONFIGS[2], 1, unit, p, bakedSprites[3]);
+    state.bakedReady = true;
   }
 
   function plotOverlayPixel(x, y, col) {
@@ -815,6 +908,7 @@
   }
 
   let lastTime = 0;
+  let lastRenderTime = 0;
   let lastPercentShown = -1;
 
   function tick(nowMs) {
@@ -822,19 +916,26 @@
     lastTime = nowMs;
     const timeSec = nowMs / 1000;
 
+    // 2-stage animation: 0..0.44 stems/leaves finish completely, then 0.44..1.00 flowers bloom
     if (Math.abs(state.targetProgress - state.progress) > 0.002) {
-      const speed = state.targetProgress > state.progress ? 0.58 : 1.1;
+      const speed = state.targetProgress > state.progress ? 0.36 : 0.95;
       const dir = Math.sign(state.targetProgress - state.progress);
       state.progress = Math.max(0, Math.min(1, state.progress + dir * speed * dt));
-      state.cacheValidForBloomed = false;
     } else {
       state.progress = state.targetProgress;
     }
 
-    if (state.pulse > 0) {
-      state.pulse = Math.max(0, state.pulse - dt * 2.8);
-      state.cacheValidForBloomed = false;
+    if (state.wobble > 0) {
+      state.wobble = Math.max(0, state.wobble - dt * 1.1);
     }
+
+    // Throttle idle frame rate to ~24fps to keep battery & CPU ultra light while swaying smoothly
+    const isAnimatingBloom = Math.abs(state.targetProgress - state.progress) > 0.002;
+    if (!isAnimatingBloom && state.particles.length === 0 && nowMs - lastRenderTime < 40) {
+      requestAnimationFrame(tick);
+      return;
+    }
+    lastRenderTime = nowMs;
 
     const currentPct = Math.round(state.progress * 100);
     if (currentPct !== lastPercentShown) {
@@ -842,16 +943,68 @@
       syncUI();
     }
 
-    // Fast path: reuse cached pixels when idle (empty or fully bloomed)
-    if (state.progress === 0 && state.pulse === 0) {
-      frameBuf.set(bgCache);
-    } else if (state.progress === 1 && state.pulse === 0 && state.cacheValidForBloomed) {
-      frameBuf.set(bloomedCache);
-    } else {
-      renderFullComposition();
-      if (state.progress === 1 && state.pulse === 0) {
-        bloomedCache.set(frameBuf);
-        state.cacheValidForBloomed = true;
+    const p = state.isSunset ? PAL.sunset : PAL.night;
+    const unit = Math.max(0.92, Math.min(1.55, Math.min(gridW, gridH) / 118));
+
+    frameBuf.set(bgCache);
+
+    if (state.progress > 0.002) {
+      // Phase 1 (0..0.44): Stems & leaves grow first and finish completely
+      const stemGrow = Math.min(1, state.progress / 0.44);
+      const leafGrow = Math.max(0, Math.min(1, (state.progress - 0.06) / 0.38));
+
+      const swayOffsets = [
+        getSwayOffset(timeSec, LILY_CONFIGS[0].swayAmp, LILY_CONFIGS[0].swayPhase),
+        getSwayOffset(timeSec, LILY_CONFIGS[1].swayAmp, LILY_CONFIGS[1].swayPhase),
+        getSwayOffset(timeSec, LILY_CONFIGS[2].swayAmp, LILY_CONFIGS[2].swayPhase),
+        getSwayOffset(timeSec, 1.8, 0.75), // Tall green bud
+      ];
+
+      renderDynamicStems(stemGrow, p, swayOffsets);
+
+      if (state.progress === 1) {
+        // Ultra-fast cached path when fully bloomed: zero 3D petal math needed!
+        ensureBakedReady(unit, p, timeSec);
+        for (let i = 0; i < leavesCache.length; i++) {
+          if (leavesCache[i] !== 0) frameBuf[i] = leavesCache[i];
+        }
+        blitSpriteBuffer(bakedSprites[0], gridW * LILY_CONFIGS[0].rx + swayOffsets[0].dx, gridH * LILY_CONFIGS[0].ry + swayOffsets[0].dy);
+        blitSpriteBuffer(bakedSprites[1], gridW * LILY_CONFIGS[1].rx + swayOffsets[1].dx, gridH * LILY_CONFIGS[1].ry + swayOffsets[1].dy);
+        blitSpriteBuffer(bakedSprites[2], gridW * 0.37 + swayOffsets[3].dx, gridH * 0.36 + swayOffsets[3].dy);
+        blitSpriteBuffer(bakedSprites[3], gridW * LILY_CONFIGS[2].rx + swayOffsets[2].dx, gridH * LILY_CONFIGS[2].ry + swayOffsets[2].dy);
+      } else {
+        // Growing leaves (render into leavesCache to avoid aliasing sceneColor)
+        renderLeavesToBuffer(leafGrow, unit, p, timeSec, leavesCache);
+        for (let i = 0; i < leavesCache.length; i++) {
+          if (leavesCache[i] !== 0) frameBuf[i] = leavesCache[i];
+        }
+
+        // Phase 2 (0.44..1.00): Flowers & bud sprout and bloom ONLY after stems finish
+        if (state.progress > 0.44) {
+          const p0 = Math.max(0, Math.min(1, (state.progress - LILY_CONFIGS[0].delay) / (1 - LILY_CONFIGS[0].delay)));
+          if (p0 > 0.01) {
+            buildTrumpetLily(LILY_CONFIGS[0], p0, unit, p, bakedSprites[0]);
+            blitSpriteBuffer(bakedSprites[0], gridW * LILY_CONFIGS[0].rx + swayOffsets[0].dx, gridH * LILY_CONFIGS[0].ry + swayOffsets[0].dy);
+          }
+
+          const p1 = Math.max(0, Math.min(1, (state.progress - LILY_CONFIGS[1].delay) / (1 - LILY_CONFIGS[1].delay)));
+          if (p1 > 0.01) {
+            buildTrumpetLily(LILY_CONFIGS[1], p1, unit, p, bakedSprites[1]);
+            blitSpriteBuffer(bakedSprites[1], gridW * LILY_CONFIGS[1].rx + swayOffsets[1].dx, gridH * LILY_CONFIGS[1].ry + swayOffsets[1].dy);
+          }
+
+          const pBud = Math.max(0, Math.min(1, (state.progress - 0.44) / 0.34));
+          if (pBud > 0.01) {
+            buildTallGreenBud(pBud, unit, p, bakedSprites[2]);
+            blitSpriteBuffer(bakedSprites[2], gridW * 0.37 + swayOffsets[3].dx, gridH * 0.36 + swayOffsets[3].dy);
+          }
+
+          const p2 = Math.max(0, Math.min(1, (state.progress - LILY_CONFIGS[2].delay) / (1 - LILY_CONFIGS[2].delay)));
+          if (p2 > 0.01) {
+            buildTrumpetLily(LILY_CONFIGS[2], p2, unit, p, bakedSprites[3]);
+            blitSpriteBuffer(bakedSprites[3], gridW * LILY_CONFIGS[2].rx + swayOffsets[2].dx, gridH * LILY_CONFIGS[2].ry + swayOffsets[2].dy);
+          }
+        }
       }
     }
 

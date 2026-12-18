@@ -51,18 +51,18 @@
       budMid: [152, 174, 62],
       budRim: [232, 218, 104],
       budTip: [142, 90, 42],
-      petalShadow: [164, 140, 120],
-      petalMid: [232, 216, 196],
-      petalBright: [250, 238, 218],
-      petalGold: [248, 184, 98],
-      petalGoldRim: [255, 218, 138],
-      throat: [188, 202, 104],
-      filament: [192, 206, 104],
-      antherDark: [96, 28, 10],
-      antherLight: [154, 52, 18],
-      pistil: [162, 186, 72],
-      outline: packRGB(74, 56, 42),
-      leafOutline: packRGB(34, 38, 16),
+      petalShadow: [176, 152, 132],
+      petalMid: [236, 221, 202],
+      petalBright: [252, 241, 224],
+      petalGold: [248, 186, 102],
+      petalGoldRim: [255, 222, 146],
+      throat: [194, 208, 110],
+      filament: [196, 210, 108],
+      antherDark: [98, 28, 10],
+      antherLight: [158, 56, 20],
+      pistil: [166, 190, 78],
+      outline: packRGB(96, 76, 60),
+      leafOutline: packRGB(38, 44, 18),
       dustDim: packRGB(218, 178, 126),
       dustBright: packRGB(255, 232, 176),
       sparkle: [packRGB(255, 242, 196), packRGB(255, 207, 125), packRGB(255, 255, 255)],
@@ -836,17 +836,18 @@
   }
 
   function buildTrumpetLily(opts, localProg, unit, p, outBuf, boundOut) {
-    const sprout = Math.min(1, localProg / 0.24);
-    const sproutEase = 1 - Math.pow(1 - sprout, 2);
+    // Phase A (0..0.22): Sleek pointed bud emerges; Phase B (0.14..1.0): Petals peel open gracefully
+    const sprout = Math.min(1, localProg / 0.22);
+    const sproutEase = 1 - Math.pow(1 - sprout, 2.2);
     const bloomRaw = Math.max(0, Math.min(1, (localProg - 0.14) / 0.86));
-    const ease = 1 - Math.pow(1 - bloomRaw, 3);
+    const ease = 1 - Math.pow(1 - bloomRaw, 2.6);
 
-    const scale = opts.scale * unit * (0.24 + 0.76 * sproutEase);
+    const scale = opts.scale * unit * (0.35 + 0.65 * sproutEase);
 
     clearLocalBuffer();
 
     const cCalyx = packRGB(p.stemDark[0], p.stemDark[1], p.stemDark[2]);
-    const cr = Math.max(2, Math.round(1.6 * unit));
+    const cr = Math.max(2, Math.round(1.5 * unit));
     for (let dy = -cr; dy <= cr; dy++) {
       for (let dx = -cr; dx <= cr; dx++) {
         putLocalPixel(SPRITE_HALF + dx, SPRITE_HALF + dy, cCalyx, -4);
@@ -873,75 +874,95 @@
     for (let pet = 0; pet < 6; pet++) {
       const isInner = pet % 2 === 1;
       const azimuth = -Math.PI / 2 + (pet * Math.PI * 2) / 6 + opts.petalOffset;
-      const petalLen = (isInner ? 21 : 23) * scale;
-      const maxBend = isInner ? 1.15 : 1.34;
-      const closedBend = isInner ? 0.08 : 0.14;
+      const cosAz = Math.cos(azimuth);
+      const sinAz = Math.sin(azimuth);
 
-      const uSteps = Math.max(38, Math.ceil(petalLen * 0.95));
+      // True 3D sideways axis perpendicular to petal radial direction (never flips 180 deg)
+      const sideX = -sinAz;
+      const sideZ = cosAz;
+      const sideRawY = sideZ * sinTilt;
+      const sideScrX = sideX * cosRot - sideRawY * sinRot;
+      const sideScrY = sideX * sinRot + sideRawY * cosRot;
+      const sideDepth = sideZ * cosTilt;
+
+      // Outer sepals peel slightly earlier than inner petals for natural lily bloom
+      const petEase = isInner
+        ? Math.max(0, Math.min(1, (ease - 0.06) / 0.94))
+        : Math.max(0, Math.min(1, ease / 0.94));
+
+      const petalLen = (isInner ? 21 : 23) * scale;
+      const uSteps = Math.max(40, Math.ceil(petalLen * 1.0));
+      const ds = petalLen / uSteps;
+
+      let px3 = 0;
+      let py3 = 0;
+      let pz3 = 0;
+
       for (let i = 0; i <= uSteps; i++) {
         const u = i / uSteps;
-        const bendBase = closedBend + (maxBend - closedBend) * ease;
-        const recurve = ease * Math.pow(u, 2.0) * (isInner ? 0.36 : 0.5);
-        const bend = bendBase * (0.45 + 0.6 * u) + recurve;
 
-        const r = petalLen * u;
-        const pxLocal = Math.cos(azimuth) * Math.sin(bend) * r;
-        const pzLocal = Math.sin(azimuth) * Math.sin(bend) * r;
-        const pyLocal = Math.cos(bend) * r;
+        // Closed bud: plump middle curving back inward at tip; Open lily: sweeping trumpet flare
+        const budBend = 0.34 * Math.sin(u * Math.PI);
+        const openBend =
+          (isInner ? 1.08 : 1.24) * Math.pow(u, 0.72) +
+          (isInner ? 0.3 : 0.42) * Math.pow(u, 2.2);
+        const bend = budBend + (openBend - budBend) * petEase;
 
-        const rawX = pxLocal;
-        const rawY = -(pyLocal * cosTilt - pzLocal * sinTilt);
-        const x = SPRITE_HALF + (rawX * cosRot - rawY * sinRot);
-        const y = SPRITE_HALF + (rawX * sinRot + rawY * cosRot);
-        const depth = (pyLocal * sinTilt + pzLocal * cosTilt) * 0.25 + (isInner ? 0.45 : 0);
-
-        const shapeW = Math.sin(Math.pow(u, 0.72) * Math.PI);
-        const widthScale = (isInner ? 5.0 : 4.5) * scale * (0.42 + 0.58 * ease);
-        const halfW = Math.max(0.45, shapeW * widthScale);
-
-        const normLen = Math.hypot(x - SPRITE_HALF, y - SPRITE_HALF) || 1;
-        let perpX = -(y - SPRITE_HALF) / normLen;
-        let perpY = (x - SPRITE_HALF) / normLen;
-        if (normLen < 1.5) {
-          perpX = Math.sin(azimuth + opts.rot);
-          perpY = -Math.cos(azimuth + opts.rot) * 0.5;
+        if (i > 0) {
+          const sinB = Math.sin(bend);
+          px3 += cosAz * sinB * ds;
+          pz3 += sinAz * sinB * ds;
+          py3 += Math.cos(bend) * ds;
         }
 
-        const wSteps = Math.ceil(halfW * 1.3);
+        const rawX = px3;
+        const rawY = -(py3 * cosTilt - pz3 * sinTilt);
+        const x = SPRITE_HALF + (rawX * cosRot - rawY * sinRot);
+        const y = SPRITE_HALF + (rawX * sinRot + rawY * cosRot);
+        const baseDepth = (py3 * sinTilt + pz3 * cosTilt) * 0.25 + (isInner ? 0.55 : 0);
+
+        const shapeW = Math.sin(Math.pow(u, 0.72) * Math.PI);
+        const widthScale = (isInner ? 5.1 : 4.6) * scale * (0.38 + 0.62 * petEase);
+        const halfW = Math.max(0.45, shapeW * widthScale);
+
+        const wSteps = Math.max(2, Math.ceil(halfW * 1.35));
         for (let ws = -wSteps; ws <= wSteps; ws++) {
-          const v = (ws / Math.max(wSteps, 1)) * halfW;
+          const v = (ws / wSteps) * halfW;
           const distRatio = Math.abs(v) / Math.max(halfW, 0.5);
           if (distRatio > 1) continue;
 
-          const sx = x + perpX * v;
-          const sy = y + perpY * v;
+          const sx = x + sideScrX * v;
+          const sy = y + sideScrY * v;
           const ix = Math.round(sx);
           const iy = Math.round(sy);
           const bayer = BAYER_4X4[iy & 3][ix & 3];
 
+          // Gentle cup depth across petal width so center overlaps smoothly
+          const cupDepth = baseDepth + sideDepth * v * 0.08 + (1 - distRatio * distRatio) * 0.35;
+
           const sunExp =
-            ((sx - SPRITE_HALF) * 0.62 - (sy - SPRITE_HALF) * 0.48) / Math.max(10, petalLen);
-          const ribWave = Math.cos(distRatio * Math.PI * 3.0) * 0.16;
-          const lightScore = sunExp + ribWave - distRatio * 0.22;
+            ((sx - SPRITE_HALF) * 0.6 - (sy - SPRITE_HALF) * 0.48) / Math.max(10, petalLen);
+          const ribWave = Math.cos(distRatio * Math.PI * 2.5) * 0.12;
+          const lightScore = sunExp + ribWave - (isInner ? 0 : 0.06);
 
           let col;
-          if (u < 0.25) {
-            col = ease > 0.2 ? cThroat : cCalyx;
-          } else if (ease < 0.24 && u > 0.74) {
+          if (u < 0.22) {
+            col = petEase > 0.2 ? cThroat : cCalyx;
+          } else if (petEase < 0.25 && u > 0.7) {
             col = cThroat;
-          } else if (lightScore > 0.42 + bayer * 0.12) {
+          } else if (lightScore > 0.4 + bayer * 0.12) {
             col = cGoldRim;
-          } else if (lightScore > 0.22 + bayer * 0.12) {
+          } else if (lightScore > 0.2 + bayer * 0.12) {
             col = cGold;
-          } else if (lightScore > 0.04 + bayer * 0.1) {
+          } else if (lightScore > 0.02 + bayer * 0.1) {
             col = cBright;
-          } else if (lightScore < -0.22 - bayer * 0.08 || distRatio > 0.76) {
+          } else if (lightScore < -0.26 - bayer * 0.1 || (distRatio > 0.82 && lightScore < 0.05)) {
             col = cShadow;
           } else {
             col = cMid;
           }
 
-          putLocalPixel(sx, sy, col, depth);
+          putLocalPixel(sx, sy, col, cupDepth);
         }
       }
     }

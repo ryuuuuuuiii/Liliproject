@@ -103,12 +103,7 @@ body {
     0 4px 12px rgba(45, 25, 10, 0.45);
   opacity: 0;
   transform: translateY(-6px);
-  transition: opacity 0.9s ease, transform 0.9s ease;
-}
-
-.dedication-text.is-visible {
-  opacity: 1;
-  transform: translateY(0);
+  will-change: opacity, transform;
 }
 
 .hud-controls {

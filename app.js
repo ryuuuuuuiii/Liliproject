@@ -115,34 +115,34 @@
   let sceneColor = null;
   let sceneDepth = null;
 
-  // 5 lilies (upper-left, mid-left, hero right, + 2 larger bottom lilies)
+  // 5 lilies (upper-left, mid-left, hero right, + 2 large lower lilies clearly visible above controls)
   const LILY_CONFIGS = [
     {
-      rx: 0.12,
-      ry: 0.34,
-      scale: 1.06,
+      rx: 0.14,
+      ry: 0.33,
+      scale: 1.0,
       rot: -0.56,
       tilt: 0.54,
       petalOffset: 0.2,
-      delay: 0.49,
+      delay: 0.46,
       swayAmp: 0.75,
       swayPhase: 0.2,
     },
     {
-      rx: 0.22,
-      ry: 0.51,
-      scale: 1.36,
+      rx: 0.21,
+      ry: 0.49,
+      scale: 1.28,
       rot: -0.82,
       tilt: 0.46,
       petalOffset: -0.14,
-      delay: 0.46,
+      delay: 0.45,
       swayAmp: 0.9,
       swayPhase: 1.0,
     },
     {
       rx: 0.67,
-      ry: 0.55,
-      scale: 1.72,
+      ry: 0.5,
+      scale: 1.6,
       rot: 0.38,
       tilt: 0.5,
       petalOffset: 0.1,
@@ -151,30 +151,30 @@
       swayPhase: 1.8,
     },
     {
-      rx: 0.28,
-      ry: 0.78,
-      scale: 1.88,
-      rot: -0.32,
+      rx: 0.27,
+      ry: 0.68,
+      scale: 1.72,
+      rot: -0.34,
       tilt: 0.46,
       petalOffset: 0.32,
-      delay: 0.52,
+      delay: 0.45,
       swayAmp: 0.85,
       swayPhase: 2.5,
     },
     {
-      rx: 0.75,
-      ry: 0.8,
-      scale: 1.98,
+      rx: 0.73,
+      ry: 0.71,
+      scale: 1.82,
       rot: 0.26,
       tilt: 0.48,
       petalOffset: -0.24,
-      delay: 0.55,
+      delay: 0.46,
       swayAmp: 0.95,
       swayPhase: 3.1,
     },
   ];
 
-  const BUD_POS = { rx: 0.38, ry: 0.4, swayAmp: 0.85, swayPhase: 0.65 };
+  const BUD_POS = { rx: 0.38, ry: 0.37, swayAmp: 0.85, swayPhase: 0.65 };
 
   const state = {
     progress: 0,
@@ -367,12 +367,8 @@
     if (state.targetProgress >= 0.5) {
       toggleBloomBtn.textContent = "KOSONGKAN";
       statusText.classList.add("is-hidden");
-      if (state.progress > 0.45) {
-        dedicationText.classList.add("is-visible");
-      }
     } else {
       toggleBloomBtn.textContent = "MEKAR";
-      dedicationText.classList.remove("is-visible");
       if (state.progress < 0.04) {
         statusText.classList.remove("is-hidden");
         statusText.textContent = "Ketuk layar untuk mekar";
@@ -758,7 +754,7 @@
     for (let pet = 0; pet < 6; pet++) {
       const isInner = pet % 2 === 1;
       const azimuth = -Math.PI / 2 + (pet * Math.PI * 2) / 6 + opts.petalOffset;
-      const petalLen = (isInner ? 18.5 : 20) * scale;
+      const petalLen = (isInner ? 21 : 23) * scale;
       const maxBend = isInner ? 1.15 : 1.34;
       const closedBend = isInner ? 0.08 : 0.14;
 
@@ -781,7 +777,7 @@
         const depth = (pyLocal * sinTilt + pzLocal * cosTilt) * 0.25 + (isInner ? 0.45 : 0);
 
         const shapeW = Math.sin(Math.pow(u, 0.72) * Math.PI);
-        const widthScale = (isInner ? 4.5 : 4.1) * scale * (0.42 + 0.58 * ease);
+        const widthScale = (isInner ? 5.0 : 4.5) * scale * (0.42 + 0.58 * ease);
         const halfW = Math.max(0.45, shapeW * widthScale);
 
         const normLen = Math.hypot(x - SPRITE_HALF, y - SPRITE_HALF) || 1;
@@ -982,10 +978,12 @@
 
     frameBuf.set(bgCache);
 
-    if (state.progress > 0.002) {
-      // Smooth sine-eased progress for silky transitions
-      const smoothProg = 0.5 - 0.5 * Math.cos(Math.PI * state.progress);
+    const smoothProg = 0.5 - 0.5 * Math.cos(Math.PI * state.progress);
+    const textPhase = Math.max(0, Math.min(1, (smoothProg - 0.44) / 0.56));
+    dedicationText.style.opacity = textPhase.toFixed(3);
+    dedicationText.style.transform = `translateY(${((1 - textPhase) * 6).toFixed(1)}px)`;
 
+    if (state.progress > 0.002) {
       // Phase 1 (0..0.44): Stems & leaves grow first from left bottom and finish completely
       const stemGrow = Math.min(1, smoothProg / 0.44);
       const leafGrow = Math.max(0, Math.min(1, (smoothProg - 0.05) / 0.39));

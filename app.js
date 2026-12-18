@@ -46,18 +46,18 @@
     budMid: [152, 174, 62],
     budRim: [232, 218, 104],
     budTip: [142, 90, 42],
-    petalShadow: [176, 152, 132],
-    petalMid: [236, 221, 202],
-    petalBright: [252, 241, 224],
-    petalGold: [248, 186, 102],
-    petalGoldRim: [255, 222, 146],
-    throat: [194, 208, 110],
-    filament: [196, 210, 108],
-    antherDark: [98, 28, 10],
-    antherLight: [158, 56, 20],
-    pistil: [166, 190, 78],
-    outline: packRGB(96, 76, 60),
-    leafOutline: packRGB(38, 44, 18),
+    petalShadow: [164, 140, 120],
+    petalMid: [232, 216, 196],
+    petalBright: [250, 238, 218],
+    petalGold: [248, 184, 98],
+    petalGoldRim: [255, 218, 138],
+    throat: [188, 202, 104],
+    filament: [192, 206, 104],
+    antherDark: [96, 28, 10],
+    antherLight: [154, 52, 18],
+    pistil: [162, 186, 72],
+    outline: packRGB(74, 56, 42),
+    leafOutline: packRGB(34, 38, 16),
     dustDim: packRGB(218, 178, 126),
     dustBright: packRGB(255, 232, 176),
     sparkle: [packRGB(255, 242, 196), packRGB(255, 207, 125), packRGB(255, 255, 255)],
@@ -829,34 +829,27 @@
       const sideDepth = sideZ * cosTilt;
 
       const petalLen = (isInner ? 21 : 23) * scale;
+      const maxBend = isInner ? 1.15 : 1.34;
       const uSteps = Math.max(40, Math.ceil(petalLen * 1.0));
-      const ds = petalLen / uSteps;
-
-      let px3 = 0;
-      let py3 = 0;
-      let pz3 = 0;
 
       for (let i = 0; i <= uSteps; i++) {
         const u = i / uSteps;
-        const bend =
-          (isInner ? 1.08 : 1.24) * Math.pow(u, 0.72) +
-          (isInner ? 0.3 : 0.42) * Math.pow(u, 2.2);
+        const recurve = Math.pow(u, 2.0) * (isInner ? 0.36 : 0.5);
+        const bend = maxBend * (0.45 + 0.6 * u) + recurve;
 
-        if (i > 0) {
-          const sinB = Math.sin(bend);
-          px3 += cosAz * sinB * ds;
-          pz3 += sinAz * sinB * ds;
-          py3 += Math.cos(bend) * ds;
-        }
+        const r = petalLen * u;
+        const px3 = cosAz * Math.sin(bend) * r;
+        const pz3 = sinAz * Math.sin(bend) * r;
+        const py3 = Math.cos(bend) * r;
 
         const rawX = px3;
         const rawY = -(py3 * cosTilt - pz3 * sinTilt);
         const x = SPRITE_HALF + (rawX * cosRot - rawY * sinRot);
         const y = SPRITE_HALF + (rawX * sinRot + rawY * cosRot);
-        const baseDepth = (py3 * sinTilt + pz3 * cosTilt) * 0.25 + (isInner ? 0.55 : 0);
+        const baseDepth = (py3 * sinTilt + pz3 * cosTilt) * 0.25 + (isInner ? 0.45 : 0);
 
         const shapeW = Math.sin(Math.pow(u, 0.72) * Math.PI);
-        const widthScale = (isInner ? 5.1 : 4.6) * scale;
+        const widthScale = (isInner ? 5.0 : 4.5) * scale;
         const halfW = Math.max(0.45, shapeW * widthScale);
 
         const wSteps = Math.max(2, Math.ceil(halfW * 1.35));
@@ -871,22 +864,22 @@
           const iy = Math.round(sy);
           const bayer = BAYER_4X4[iy & 3][ix & 3];
 
-          const cupDepth = baseDepth + sideDepth * v * 0.08 + (1 - distRatio * distRatio) * 0.35;
+          const cupDepth = baseDepth + sideDepth * v * 0.06 + (1 - distRatio * distRatio) * 0.25;
           const sunExp =
-            ((sx - SPRITE_HALF) * 0.6 - (sy - SPRITE_HALF) * 0.48) / Math.max(10, petalLen);
-          const ribWave = Math.cos(distRatio * Math.PI * 2.5) * 0.12;
-          const lightScore = sunExp + ribWave - (isInner ? 0 : 0.06);
+            ((sx - SPRITE_HALF) * 0.62 - (sy - SPRITE_HALF) * 0.48) / Math.max(10, petalLen);
+          const ribWave = Math.cos(distRatio * Math.PI * 3.0) * 0.16;
+          const lightScore = sunExp + ribWave - distRatio * 0.22;
 
           let col;
-          if (u < 0.22) {
+          if (u < 0.25) {
             col = cThroat;
-          } else if (lightScore > 0.4 + bayer * 0.12) {
+          } else if (lightScore > 0.42 + bayer * 0.12) {
             col = cGoldRim;
-          } else if (lightScore > 0.2 + bayer * 0.12) {
+          } else if (lightScore > 0.22 + bayer * 0.12) {
             col = cGold;
-          } else if (lightScore > 0.02 + bayer * 0.1) {
+          } else if (lightScore > 0.04 + bayer * 0.1) {
             col = cBright;
-          } else if (lightScore < -0.26 - bayer * 0.1 || (distRatio > 0.82 && lightScore < 0.05)) {
+          } else if (lightScore < -0.22 - bayer * 0.08 || distRatio > 0.76) {
             col = cShadow;
           } else {
             col = cMid;

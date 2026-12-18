@@ -98,14 +98,24 @@
     },
   };
 
-  const SPRITE_SIZE = 240;
-  const SPRITE_HALF = 120;
+  const SPRITE_SIZE = 440;
+  const SPRITE_HALF = 220;
   const localColor = new Uint32Array(SPRITE_SIZE * SPRITE_SIZE);
-  const localDepth = new Float32Array(SPRITE_SIZE * SPRITE_SIZE);
+  const localDepth = new Float32Array(SPRITE_SIZE * SPRITE_SIZE).fill(-9999);
+  let lMinX = SPRITE_SIZE;
+  let lMinY = SPRITE_SIZE;
+  let lMaxX = -1;
+  let lMaxY = -1;
 
   // 5 lilies + 1 green bud pre-baked with tight bounding boxes for crisp 60fps swaying
   const bakedSprites = Array.from({ length: 6 }, () => new Uint32Array(SPRITE_SIZE * SPRITE_SIZE));
-  const bakedBounds = Array.from({ length: 6 }, () => ({ minX: 0, minY: 0, maxX: SPRITE_SIZE - 1, maxY: SPRITE_SIZE - 1 }));
+  const bakedBounds = Array.from({ length: 6 }, () => ({ minX: 0, minY: 0, maxX: -1, maxY: -1 }));
+  const leavesBounds = { minX: 0, minY: 0, maxX: -1, maxY: -1 };
+
+  let sMinX = 0;
+  let sMinY = 0;
+  let sMaxX = -1;
+  let sMaxY = -1;
 
   let gridW = 96;
   let gridH = 180;
@@ -203,7 +213,11 @@
     bgCache = new Uint32Array(gridW * gridH);
     leavesCache = new Uint32Array(gridW * gridH);
     sceneColor = new Uint32Array(gridW * gridH);
-    sceneDepth = new Float32Array(gridW * gridH);
+    sceneDepth = new Float32Array(gridW * gridH).fill(-9999);
+    sMinX = gridW;
+    sMinY = gridH;
+    sMaxX = -1;
+    sMaxY = -1;
     state.bakedReady = false;
     bakeBackground();
   }
@@ -211,10 +225,10 @@
   function resizeGrid() {
     const vw = window.innerWidth || 360;
     const vh = window.innerHeight || 640;
-    // Finer pixel scale (~2px on phones) so flowers look much sharper and clearer
-    const pixelScale = Math.max(2, Math.floor(Math.min(vw, vh) / 180));
-    const nextW = Math.max(160, Math.ceil(vw / pixelScale));
-    const nextH = Math.max(160, Math.ceil(vh / pixelScale));
+    // Ultra-crisp native 1px scale on phones (~300-420px wide) so every petal looks sharp
+    const pixelScale = Math.max(1, Math.floor(Math.min(vw, vh) / 300));
+    const nextW = Math.max(240, Math.ceil(vw / pixelScale));
+    const nextH = Math.max(240, Math.ceil(vh / pixelScale));
 
     if (!imageData || nextW !== gridW || nextH !== gridH) {
       gridW = nextW;
@@ -393,6 +407,46 @@
     };
   }
 
+  function clearSceneBuffer() {
+    if (sMaxX >= sMinX) {
+      const x0 = Math.max(0, sMinX);
+      const x1 = Math.min(gridW - 1, sMaxX);
+      const y0 = Math.max(0, sMinY);
+      const y1 = Math.min(gridH - 1, sMaxY);
+      for (let y = y0; y <= y1; y++) {
+        const row = y * gridW;
+        for (let x = x0; x <= x1; x++) {
+          sceneColor[row + x] = 0;
+          sceneDepth[row + x] = -9999;
+        }
+      }
+    }
+    sMinX = gridW;
+    sMinY = gridH;
+    sMaxX = -1;
+    sMaxY = -1;
+  }
+
+  function clearLocalBuffer() {
+    if (lMaxX >= lMinX) {
+      const x0 = Math.max(0, lMinX);
+      const x1 = Math.min(SPRITE_SIZE - 1, lMaxX);
+      const y0 = Math.max(0, lMinY);
+      const y1 = Math.min(SPRITE_SIZE - 1, lMaxY);
+      for (let y = y0; y <= y1; y++) {
+        const row = y * SPRITE_SIZE;
+        for (let x = x0; x <= x1; x++) {
+          localColor[row + x] = 0;
+          localDepth[row + x] = -9999;
+        }
+      }
+    }
+    lMinX = SPRITE_SIZE;
+    lMinY = SPRITE_SIZE;
+    lMaxX = -1;
+    lMaxY = -1;
+  }
+
   function putScenePixel(x, y, col, depth) {
     const ix = Math.round(x);
     const iy = Math.round(y);
@@ -401,6 +455,10 @@
     if (depth >= sceneDepth[idx]) {
       sceneDepth[idx] = depth;
       sceneColor[idx] = col;
+      if (ix < sMinX) sMinX = ix;
+      if (ix > sMaxX) sMaxX = ix;
+      if (iy < sMinY) sMinY = iy;
+      if (iy > sMaxY) sMaxY = iy;
     }
   }
 
@@ -412,12 +470,16 @@
     if (depth >= localDepth[idx]) {
       localDepth[idx] = depth;
       localColor[idx] = col;
+      if (ix < lMinX) lMinX = ix;
+      if (ix > lMaxX) lMaxX = ix;
+      if (iy < lMinY) lMinY = iy;
+      if (iy > lMaxY) lMaxY = iy;
     }
   }
 
   function drawCurvedStem(x0, y0, cx, cy, x1, y1, grow, thickness, depth, p) {
     if (grow <= 0.01) return;
-    const steps = 68;
+    const steps = Math.max(80, Math.ceil(gridH * 0.4));
     const maxStep = Math.floor(steps * grow);
     const colDark = packRGB(p.stemDark[0], p.stemDark[1], p.stemDark[2]);
     const colLight = packRGB(p.stemLight[0], p.stemLight[1], p.stemLight[2]);
@@ -435,7 +497,7 @@
 
   function drawArchingLeaf(bx, by, angle, len, curl, grow, depth, maxHalfW, p) {
     if (grow <= 0.01) return;
-    const steps = 48;
+    const steps = Math.max(56, Math.ceil(len * 1.1));
     const maxStep = Math.floor(steps * grow);
     const colShadow = packRGB(p.leafShadow[0], p.leafShadow[1], p.leafShadow[2]);
     const colMid = packRGB(p.leafMid[0], p.leafMid[1], p.leafMid[2]);
@@ -468,8 +530,7 @@
   }
 
   function renderLeavesToBuffer(leafGrow, unit, p, timeSec, targetBuf) {
-    sceneColor.fill(0);
-    sceneDepth.fill(-9999);
+    clearSceneBuffer();
 
     if (leafGrow > 0.01) {
       const easeL = 1 - Math.pow(1 - leafGrow, 2.2);
@@ -503,10 +564,27 @@
       }
     }
 
+    if (sMaxX < sMinX) {
+      leavesBounds.minX = 0;
+      leavesBounds.minY = 0;
+      leavesBounds.maxX = -1;
+      leavesBounds.maxY = -1;
+      return;
+    }
+
+    const x0 = Math.max(0, sMinX - 1);
+    const x1 = Math.min(gridW - 1, sMaxX + 1);
+    const y0 = Math.max(0, sMinY - 1);
+    const y1 = Math.min(gridH - 1, sMaxY + 1);
+    leavesBounds.minX = x0;
+    leavesBounds.minY = y0;
+    leavesBounds.maxX = x1;
+    leavesBounds.maxY = y1;
+
     const outline = p.leafOutline;
-    for (let y = 0; y < gridH; y++) {
+    for (let y = y0; y <= y1; y++) {
       const row = y * gridW;
-      for (let x = 0; x < gridW; x++) {
+      for (let x = x0; x <= x1; x++) {
         const idx = row + x;
         const col = sceneColor[idx];
         if (col !== 0) {
@@ -525,13 +603,23 @@
     }
   }
 
+  function blitLeavesToFrame() {
+    if (leavesBounds.maxX < leavesBounds.minX) return;
+    for (let y = leavesBounds.minY; y <= leavesBounds.maxY; y++) {
+      const row = y * gridW;
+      for (let x = leavesBounds.minX; x <= leavesBounds.maxX; x++) {
+        const col = leavesCache[row + x];
+        if (col !== 0) frameBuf[row + x] = col;
+      }
+    }
+  }
+
   function renderDynamicStems(stemGrow, unit, p, swayOffsets) {
     if (stemGrow <= 0.01) return;
     const easeF = 1 - Math.pow(1 - stemGrow, 2.2);
     const stemW = Math.max(2, Math.round(2.1 * unit));
 
-    sceneColor.fill(0);
-    sceneDepth.fill(-9999);
+    clearSceneBuffer();
 
     // Curved stems sweeping gracefully from bottom-left to all 5 lilies + 1 bud
     drawCurvedStem(
@@ -608,10 +696,16 @@
       p
     );
 
+    if (sMaxX < sMinX) return;
+    const x0 = Math.max(0, sMinX - 1);
+    const x1 = Math.min(gridW - 1, sMaxX + 1);
+    const y0 = Math.max(0, sMinY - 1);
+    const y1 = Math.min(gridH - 1, sMaxY + 1);
+
     const outline = p.leafOutline;
-    for (let y = 0; y < gridH; y++) {
+    for (let y = y0; y <= y1; y++) {
       const row = y * gridW;
-      for (let x = 0; x < gridW; x++) {
+      for (let x = x0; x <= x1; x++) {
         const idx = row + x;
         const col = sceneColor[idx];
         if (col !== 0) {
@@ -629,22 +723,28 @@
   }
 
   function bakeLocalWithOutline(outlineCol, outBuf, boundOut) {
-    let minX = SPRITE_SIZE;
-    let minY = SPRITE_SIZE;
-    let maxX = -1;
-    let maxY = -1;
+    if (lMaxX < lMinX) {
+      if (boundOut) {
+        boundOut.minX = 0;
+        boundOut.minY = 0;
+        boundOut.maxX = -1;
+        boundOut.maxY = -1;
+      }
+      return;
+    }
 
-    for (let y = 0; y < SPRITE_SIZE; y++) {
+    const minX = Math.max(0, lMinX - 1);
+    const minY = Math.max(0, lMinY - 1);
+    const maxX = Math.min(SPRITE_SIZE - 1, lMaxX + 1);
+    const maxY = Math.min(SPRITE_SIZE - 1, lMaxY + 1);
+
+    for (let y = minY; y <= maxY; y++) {
       const row = y * SPRITE_SIZE;
-      for (let x = 0; x < SPRITE_SIZE; x++) {
+      for (let x = minX; x <= maxX; x++) {
         const idx = row + x;
         const col = localColor[idx];
         if (col !== 0) {
           outBuf[idx] = col;
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
         } else if (
           (x > 0 && localColor[idx - 1] !== 0) ||
           (x < SPRITE_SIZE - 1 && localColor[idx + 1] !== 0) ||
@@ -652,10 +752,6 @@
           (y < SPRITE_SIZE - 1 && localColor[idx + SPRITE_SIZE] !== 0)
         ) {
           outBuf[idx] = outlineCol;
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
         } else {
           outBuf[idx] = 0;
         }
@@ -695,8 +791,7 @@
   function buildTallGreenBud(prog, unit, p, outBuf, boundOut) {
     const ease = 1 - Math.pow(1 - prog, 2.5);
 
-    localColor.fill(0);
-    localDepth.fill(-9999);
+    clearLocalBuffer();
 
     const budLen = 28 * unit * (0.2 + 0.8 * ease);
     const maxW = 5.4 * unit * (0.35 + 0.65 * ease);
@@ -711,13 +806,14 @@
     const cRim = packRGB(p.budRim[0], p.budRim[1], p.budRim[2]);
     const cTip = packRGB(p.budTip[0], p.budTip[1], p.budTip[2]);
 
-    for (let i = 0; i <= 54; i++) {
-      const u = i / 54;
+    const budSteps = Math.max(54, Math.ceil(budLen * 1.15));
+    for (let i = 0; i <= budSteps; i++) {
+      const u = i / budSteps;
       const dist = budLen * u;
       const cx = SPRITE_HALF + cosA * dist;
       const cy = SPRITE_HALF + sinA * dist;
       const halfW = Math.max(0.45, Math.sin(Math.pow(u, 0.66) * Math.PI) * maxW);
-      const wSteps = Math.ceil(halfW * 2);
+      const wSteps = Math.ceil(halfW * 1.45);
 
       for (let ws = -wSteps; ws <= wSteps; ws++) {
         const v = (ws / Math.max(wSteps, 1)) * halfW;
@@ -747,8 +843,7 @@
 
     const scale = opts.scale * unit * (0.24 + 0.76 * sproutEase);
 
-    localColor.fill(0);
-    localDepth.fill(-9999);
+    clearLocalBuffer();
 
     const cCalyx = packRGB(p.stemDark[0], p.stemDark[1], p.stemDark[2]);
     const cr = Math.max(2, Math.round(1.6 * unit));
@@ -782,7 +877,7 @@
       const maxBend = isInner ? 1.15 : 1.34;
       const closedBend = isInner ? 0.08 : 0.14;
 
-      const uSteps = 38;
+      const uSteps = Math.max(38, Math.ceil(petalLen * 0.95));
       for (let i = 0; i <= uSteps; i++) {
         const u = i / uSteps;
         const bendBase = closedBend + (maxBend - closedBend) * ease;
@@ -812,7 +907,7 @@
           perpY = -Math.cos(azimuth + opts.rot) * 0.5;
         }
 
-        const wSteps = Math.ceil(halfW * 1.8);
+        const wSteps = Math.ceil(halfW * 1.3);
         for (let ws = -wSteps; ws <= wSteps; ws++) {
           const v = (ws / Math.max(wSteps, 1)) * halfW;
           const distRatio = Math.abs(v) / Math.max(halfW, 0.5);
@@ -853,13 +948,15 @@
 
     if (ease > 0.25) {
       const stGrow = Math.min(1, (ease - 0.25) / 0.75);
+      const antR = Math.max(1, Math.round(unit * 0.55));
       for (let s = 0; s < 6; s++) {
         const az = -Math.PI / 2 + ((s + 0.5) * Math.PI * 2) / 6 + opts.petalOffset;
         const sLen = 11.8 * scale * stGrow;
         const sBend = 0.24 + 0.42 * stGrow;
 
-        for (let i = 1; i <= 18; i++) {
-          const u = i / 18;
+        const stSteps = Math.max(18, Math.ceil(sLen * 1.1));
+        for (let i = 1; i <= stSteps; i++) {
+          const u = i / stSteps;
           const r = sLen * u;
           const pxL = Math.cos(az) * Math.sin(sBend * (0.5 + 0.5 * u)) * r;
           const pzL = Math.sin(az) * Math.sin(sBend * (0.5 + 0.5 * u)) * r;
@@ -871,13 +968,18 @@
           const sy = SPRITE_HALF + (rawX * sinRot + rawY * cosRot);
           const depth = (pyL * sinTilt + pzL * cosTilt) * 0.25 + 3.2;
 
-          if (i < 15) {
+          if (u < 0.84) {
             putLocalPixel(sx, sy, cFil, depth);
+            if (unit > 2.4) putLocalPixel(sx + 1, sy, cFil, depth);
           } else {
-            const colA = i === 16 ? cAntLight : cAntDark;
-            putLocalPixel(sx, sy, colA, depth + 0.4);
-            putLocalPixel(sx + 1, sy, cAntDark, depth + 0.35);
-            putLocalPixel(sx, sy + 1, cAntDark, depth + 0.35);
+            const colA = u < 0.92 ? cAntLight : cAntDark;
+            for (let ay = -antR; ay <= antR; ay++) {
+              for (let ax = -antR; ax <= antR; ax++) {
+                if (ax * ax + ay * ay <= antR * antR + 1) {
+                  putLocalPixel(sx + ax, sy + ay, ax < 0 && ay < 0 ? colA : cAntDark, depth + 0.4);
+                }
+              }
+            }
           }
         }
       }
@@ -885,18 +987,21 @@
       const pLen = 12 * scale * stGrow;
       const pX = SPRITE_HALF - Math.sin(0.26 * cosRot) * pLen * 0.12;
       const pY = SPRITE_HALF - pLen * Math.sin(tilt + 0.24) * 0.48;
-      for (let i = 1; i <= 16; i++) {
-        const u = i / 16;
-        putLocalPixel(
-          SPRITE_HALF + (pX - SPRITE_HALF) * u,
-          SPRITE_HALF + (pY - SPRITE_HALF) * u,
-          cPistil,
-          3.4
-        );
+      const pSteps = Math.max(16, Math.ceil(pLen * 1.1));
+      for (let i = 1; i <= pSteps; i++) {
+        const u = i / pSteps;
+        const px = SPRITE_HALF + (pX - SPRITE_HALF) * u;
+        const py = SPRITE_HALF + (pY - SPRITE_HALF) * u;
+        putLocalPixel(px, py, cPistil, 3.4);
+        if (unit > 2.4) putLocalPixel(px + 1, py, cPistil, 3.4);
       }
-      putLocalPixel(pX, pY, cFil, 3.7);
-      putLocalPixel(pX + 1, pY, cPistil, 3.6);
-      putLocalPixel(pX, pY + 1, cPistil, 3.6);
+      for (let ay = -antR; ay <= antR; ay++) {
+        for (let ax = -antR; ax <= antR; ax++) {
+          if (ax * ax + ay * ay <= antR * antR) {
+            putLocalPixel(pX + ax, pY + ay, ax < 0 && ay < 0 ? cFil : cPistil, 3.7);
+          }
+        }
+      }
     }
 
     bakeLocalWithOutline(p.outline, outBuf, boundOut);
@@ -1001,7 +1106,7 @@
     }
 
     const p = state.isSunset ? PAL.sunset : PAL.night;
-    const unit = Math.max(1.4, Math.min(2.8, Math.min(gridW, gridH) / 92));
+    const unit = Math.max(2.2, Math.min(4.8, Math.min(gridW, gridH) / 92));
 
     frameBuf.set(bgCache);
 
@@ -1015,7 +1120,7 @@
       const stemGrow = Math.min(1, smoothProg / 0.44);
       const leafGrow = Math.max(0, Math.min(1, (smoothProg - 0.05) / 0.39));
 
-      const swayScale = unit * 0.85;
+      const swayScale = unit * 0.55;
       const swayOffsets = [
         getSwayOffset(timeSec, LILY_CONFIGS[0].swayAmp * swayScale, LILY_CONFIGS[0].swayPhase),
         getSwayOffset(timeSec, LILY_CONFIGS[1].swayAmp * swayScale, LILY_CONFIGS[1].swayPhase),
@@ -1029,9 +1134,7 @@
 
       if (state.progress === 1) {
         ensureBakedReady(unit, p, timeSec);
-        for (let i = 0; i < leavesCache.length; i++) {
-          if (leavesCache[i] !== 0) frameBuf[i] = leavesCache[i];
-        }
+        blitLeavesToFrame();
         // Draw back-to-front: upper-left -> mid-left -> green bud -> hero right -> 2 large bottom lilies
         blitSpriteBuffer(bakedSprites[0], bakedBounds[0], gridW * LILY_CONFIGS[0].rx + swayOffsets[0].dx, gridH * LILY_CONFIGS[0].ry + swayOffsets[0].dy);
         blitSpriteBuffer(bakedSprites[1], bakedBounds[1], gridW * LILY_CONFIGS[1].rx + swayOffsets[1].dx, gridH * LILY_CONFIGS[1].ry + swayOffsets[1].dy);
@@ -1041,9 +1144,7 @@
         blitSpriteBuffer(bakedSprites[4], bakedBounds[4], gridW * LILY_CONFIGS[4].rx + swayOffsets[4].dx, gridH * LILY_CONFIGS[4].ry + swayOffsets[4].dy);
       } else {
         renderLeavesToBuffer(leafGrow, unit, p, timeSec, leavesCache);
-        for (let i = 0; i < leavesCache.length; i++) {
-          if (leavesCache[i] !== 0) frameBuf[i] = leavesCache[i];
-        }
+        blitLeavesToFrame();
 
         // Phase 2 (0.44..1.00): Bud & 5 lilies bloom only after stems finish
         if (smoothProg > 0.44) {

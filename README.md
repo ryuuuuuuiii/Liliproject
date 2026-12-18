@@ -1,12 +1,11 @@
-# Bunga Lili Pixel Art
+# Bunga Lili Pixel Art (Golden Hour)
 
-Animasi web full-layar **bunga lili pixel art** yang dimulai dari layar kosong, lalu setelah diklik menumbuhkan dan memekarkan banyak bunga lili saling tumpang tindih memenuhi seluruh layar.
+Animasi web full-layar **bunga lili pixel art** bernuansa *golden hour* (cahaya senja hangat pada dinding, kuncup lili hijau tegak di tengah atas, daun hijau melengkung, serta bunga lili putih krem saling tumpang tindih dengan benang sari cokelat kemerahan).
 
 ## Fitur
-- **Mulai dari Layar Kosong:** Saat dibuka hanya terlihat langit pixel (malam berbintang atau siang berawan).
-- **Klik Layar untuk Mekar Penuh:** Ketuk di mana saja pada layar kosong untuk memunculkan gelombang bunga lili yang tumbuh dan mekar saling tumpang tindih memenuhi seluruh layar.
-- **4 Tema Warna:** Campur (Pink/Putih/Emas), Putih, Pink, dan Emas.
-- **Latar Siang / Malam & Suara 8-bit:** Dilengkapi kilauan pixel dan efek suara Web Audio.
+- **Mulai dari Layar Kosong:** Saat dibuka hanya terlihat dinding hangat terkena cahaya jendela senja.
+- **Klik Layar untuk Mekar:** Ketuk di mana saja pada layar kosong untuk menumbuhkan batang, daun, kuncup lili hijau, dan memekarkan bunga-bunga lili yang saling tumpang tindih.
+- **Mode Senja & Malam + Suara 8-bit:** Tersedia tombol ganti suasana (`SENJA` / `MALAM`), `KOSONGKAN` untuk mengulang, serta efek suara Web Audio.
 
 ## Cara Menjalankan Lokal
 ```bash

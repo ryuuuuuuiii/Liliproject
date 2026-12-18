@@ -9,23 +9,20 @@
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="theme-night">
+<body class="theme-sunset">
   <main id="stage" class="fullscreen-stage">
     <canvas id="lilyCanvas" aria-label="Kanvas animasi bunga lili pixel art"></canvas>
 
-    <header class="hud-top" aria-live="polite">
-      <p id="statusText" class="status-pill">Ketuk layar untuk menumbuhkan bunga</p>
+    <header id="hudTop" class="hud-top" aria-live="polite">
+      <p id="statusText" class="status-pill">Ketuk layar untuk mekar</p>
     </header>
 
     <nav class="hud-controls" aria-label="Kontrol animasi bunga lili">
       <button id="toggleBloomBtn" class="px-btn px-btn-primary" type="button">
         MEKAR
       </button>
-      <button id="paletteBtn" class="px-btn" type="button">
-        CAMPUR
-      </button>
       <button id="skyBtn" class="px-btn" type="button">
-        MALAM
+        SENJA
       </button>
       <button id="soundBtn" class="px-btn" type="button">
         SUARA: ON

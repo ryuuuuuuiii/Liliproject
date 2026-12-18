@@ -98,13 +98,14 @@
     },
   };
 
-  const SPRITE_SIZE = 160;
-  const SPRITE_HALF = 80;
+  const SPRITE_SIZE = 240;
+  const SPRITE_HALF = 120;
   const localColor = new Uint32Array(SPRITE_SIZE * SPRITE_SIZE);
   const localDepth = new Float32Array(SPRITE_SIZE * SPRITE_SIZE);
 
-  // 5 lilies + 1 green bud pre-baked for smooth 60fps swaying with tiny CPU cost
+  // 5 lilies + 1 green bud pre-baked with tight bounding boxes for crisp 60fps swaying
   const bakedSprites = Array.from({ length: 6 }, () => new Uint32Array(SPRITE_SIZE * SPRITE_SIZE));
+  const bakedBounds = Array.from({ length: 6 }, () => ({ minX: 0, minY: 0, maxX: SPRITE_SIZE - 1, maxY: SPRITE_SIZE - 1 }));
 
   let gridW = 96;
   let gridH = 180;
@@ -210,10 +211,10 @@
   function resizeGrid() {
     const vw = window.innerWidth || 360;
     const vh = window.innerHeight || 640;
-    // Larger, clearly visible pixel blocks (~4-5+ screen pixels each on phones)
-    const pixelScale = Math.max(4, Math.floor(Math.min(vw, vh) / 84));
-    const nextW = Math.max(78, Math.ceil(vw / pixelScale));
-    const nextH = Math.max(78, Math.ceil(vh / pixelScale));
+    // Finer pixel scale (~2px on phones) so flowers look much sharper and clearer
+    const pixelScale = Math.max(2, Math.floor(Math.min(vw, vh) / 180));
+    const nextW = Math.max(160, Math.ceil(vw / pixelScale));
+    const nextH = Math.max(160, Math.ceil(vh / pixelScale));
 
     if (!imageData || nextW !== gridW || nextH !== gridH) {
       gridW = nextW;
@@ -416,7 +417,7 @@
 
   function drawCurvedStem(x0, y0, cx, cy, x1, y1, grow, thickness, depth, p) {
     if (grow <= 0.01) return;
-    const steps = 42;
+    const steps = 68;
     const maxStep = Math.floor(steps * grow);
     const colDark = packRGB(p.stemDark[0], p.stemDark[1], p.stemDark[2]);
     const colLight = packRGB(p.stemLight[0], p.stemLight[1], p.stemLight[2]);
@@ -434,7 +435,7 @@
 
   function drawArchingLeaf(bx, by, angle, len, curl, grow, depth, maxHalfW, p) {
     if (grow <= 0.01) return;
-    const steps = 30;
+    const steps = 48;
     const maxStep = Math.floor(steps * grow);
     const colShadow = packRGB(p.leafShadow[0], p.leafShadow[1], p.leafShadow[2]);
     const colMid = packRGB(p.leafMid[0], p.leafMid[1], p.leafMid[2]);
@@ -524,9 +525,10 @@
     }
   }
 
-  function renderDynamicStems(stemGrow, p, swayOffsets) {
+  function renderDynamicStems(stemGrow, unit, p, swayOffsets) {
     if (stemGrow <= 0.01) return;
     const easeF = 1 - Math.pow(1 - stemGrow, 2.2);
+    const stemW = Math.max(2, Math.round(2.1 * unit));
 
     sceneColor.fill(0);
     sceneDepth.fill(-9999);
@@ -540,7 +542,7 @@
       gridW * LILY_CONFIGS[2].rx + swayOffsets[2].dx,
       gridH * LILY_CONFIGS[2].ry + swayOffsets[2].dy,
       easeF,
-      2.2,
+      stemW,
       -5,
       p
     );
@@ -552,7 +554,7 @@
       gridW * BUD_POS.rx + swayOffsets[5].dx,
       gridH * BUD_POS.ry + swayOffsets[5].dy,
       easeF,
-      2.1,
+      stemW,
       -4,
       p
     );
@@ -564,7 +566,7 @@
       gridW * LILY_CONFIGS[1].rx + swayOffsets[1].dx,
       gridH * LILY_CONFIGS[1].ry + swayOffsets[1].dy,
       easeF,
-      2.0,
+      Math.max(2, stemW - 1),
       -6,
       p
     );
@@ -576,7 +578,7 @@
       gridW * LILY_CONFIGS[0].rx + swayOffsets[0].dx,
       gridH * LILY_CONFIGS[0].ry + swayOffsets[0].dy,
       easeF,
-      1.8,
+      Math.max(2, stemW - 1),
       -7,
       p
     );
@@ -589,7 +591,7 @@
       gridW * LILY_CONFIGS[3].rx + swayOffsets[3].dx,
       gridH * LILY_CONFIGS[3].ry + swayOffsets[3].dy,
       easeF,
-      2.2,
+      stemW,
       -3.5,
       p
     );
@@ -601,7 +603,7 @@
       gridW * LILY_CONFIGS[4].rx + swayOffsets[4].dx,
       gridH * LILY_CONFIGS[4].ry + swayOffsets[4].dy,
       easeF,
-      2.2,
+      stemW,
       -3.2,
       p
     );
@@ -626,7 +628,12 @@
     }
   }
 
-  function bakeLocalWithOutline(outlineCol, outBuf) {
+  function bakeLocalWithOutline(outlineCol, outBuf, boundOut) {
+    let minX = SPRITE_SIZE;
+    let minY = SPRITE_SIZE;
+    let maxX = -1;
+    let maxY = -1;
+
     for (let y = 0; y < SPRITE_SIZE; y++) {
       const row = y * SPRITE_SIZE;
       for (let x = 0; x < SPRITE_SIZE; x++) {
@@ -634,6 +641,10 @@
         const col = localColor[idx];
         if (col !== 0) {
           outBuf[idx] = col;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
         } else if (
           (x > 0 && localColor[idx - 1] !== 0) ||
           (x < SPRITE_SIZE - 1 && localColor[idx + 1] !== 0) ||
@@ -641,24 +652,36 @@
           (y < SPRITE_SIZE - 1 && localColor[idx + SPRITE_SIZE] !== 0)
         ) {
           outBuf[idx] = outlineCol;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
         } else {
           outBuf[idx] = 0;
         }
       }
     }
+
+    if (boundOut) {
+      boundOut.minX = minX;
+      boundOut.minY = minY;
+      boundOut.maxX = maxX;
+      boundOut.maxY = maxY;
+    }
   }
 
-  function blitSpriteBuffer(srcBuf, dstCx, dstCy) {
+  function blitSpriteBuffer(srcBuf, bounds, dstCx, dstCy) {
+    if (bounds.maxX < bounds.minX) return;
     const ox = Math.round(dstCx) - SPRITE_HALF;
     const oy = Math.round(dstCy) - SPRITE_HALF;
 
-    for (let y = 0; y < SPRITE_SIZE; y++) {
+    for (let y = bounds.minY; y <= bounds.maxY; y++) {
       const gy = oy + y;
       if (gy < 0 || gy >= gridH) continue;
       const dstRow = gy * gridW;
       const srcRow = y * SPRITE_SIZE;
 
-      for (let x = 0; x < SPRITE_SIZE; x++) {
+      for (let x = bounds.minX; x <= bounds.maxX; x++) {
         const gx = ox + x;
         if (gx < 0 || gx >= gridW) continue;
         const col = srcBuf[srcRow + x];
@@ -669,7 +692,7 @@
     }
   }
 
-  function buildTallGreenBud(prog, unit, p, outBuf) {
+  function buildTallGreenBud(prog, unit, p, outBuf, boundOut) {
     const ease = 1 - Math.pow(1 - prog, 2.5);
 
     localColor.fill(0);
@@ -688,8 +711,8 @@
     const cRim = packRGB(p.budRim[0], p.budRim[1], p.budRim[2]);
     const cTip = packRGB(p.budTip[0], p.budTip[1], p.budTip[2]);
 
-    for (let i = 0; i <= 36; i++) {
-      const u = i / 36;
+    for (let i = 0; i <= 54; i++) {
+      const u = i / 54;
       const dist = budLen * u;
       const cx = SPRITE_HALF + cosA * dist;
       const cy = SPRITE_HALF + sinA * dist;
@@ -713,10 +736,10 @@
     }
 
     putLocalPixel(SPRITE_HALF + cosA * budLen, SPRITE_HALF + sinA * budLen, cTip, 2);
-    bakeLocalWithOutline(p.leafOutline, outBuf);
+    bakeLocalWithOutline(p.leafOutline, outBuf, boundOut);
   }
 
-  function buildTrumpetLily(opts, localProg, unit, p, outBuf) {
+  function buildTrumpetLily(opts, localProg, unit, p, outBuf, boundOut) {
     const sprout = Math.min(1, localProg / 0.24);
     const sproutEase = 1 - Math.pow(1 - sprout, 2);
     const bloomRaw = Math.max(0, Math.min(1, (localProg - 0.14) / 0.86));
@@ -728,8 +751,9 @@
     localDepth.fill(-9999);
 
     const cCalyx = packRGB(p.stemDark[0], p.stemDark[1], p.stemDark[2]);
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
+    const cr = Math.max(2, Math.round(1.6 * unit));
+    for (let dy = -cr; dy <= cr; dy++) {
+      for (let dx = -cr; dx <= cr; dx++) {
         putLocalPixel(SPRITE_HALF + dx, SPRITE_HALF + dy, cCalyx, -4);
       }
     }
@@ -758,7 +782,7 @@
       const maxBend = isInner ? 1.15 : 1.34;
       const closedBend = isInner ? 0.08 : 0.14;
 
-      const uSteps = 26;
+      const uSteps = 38;
       for (let i = 0; i <= uSteps; i++) {
         const u = i / uSteps;
         const bendBase = closedBend + (maxBend - closedBend) * ease;
@@ -834,8 +858,8 @@
         const sLen = 11.8 * scale * stGrow;
         const sBend = 0.24 + 0.42 * stGrow;
 
-        for (let i = 1; i <= 12; i++) {
-          const u = i / 12;
+        for (let i = 1; i <= 18; i++) {
+          const u = i / 18;
           const r = sLen * u;
           const pxL = Math.cos(az) * Math.sin(sBend * (0.5 + 0.5 * u)) * r;
           const pzL = Math.sin(az) * Math.sin(sBend * (0.5 + 0.5 * u)) * r;
@@ -847,11 +871,13 @@
           const sy = SPRITE_HALF + (rawX * sinRot + rawY * cosRot);
           const depth = (pyL * sinTilt + pzL * cosTilt) * 0.25 + 3.2;
 
-          if (i < 10) {
+          if (i < 15) {
             putLocalPixel(sx, sy, cFil, depth);
           } else {
-            putLocalPixel(sx, sy, i === 11 ? cAntLight : cAntDark, depth + 0.4);
+            const colA = i === 16 ? cAntLight : cAntDark;
+            putLocalPixel(sx, sy, colA, depth + 0.4);
             putLocalPixel(sx + 1, sy, cAntDark, depth + 0.35);
+            putLocalPixel(sx, sy + 1, cAntDark, depth + 0.35);
           }
         }
       }
@@ -859,8 +885,8 @@
       const pLen = 12 * scale * stGrow;
       const pX = SPRITE_HALF - Math.sin(0.26 * cosRot) * pLen * 0.12;
       const pY = SPRITE_HALF - pLen * Math.sin(tilt + 0.24) * 0.48;
-      for (let i = 1; i <= 10; i++) {
-        const u = i / 10;
+      for (let i = 1; i <= 16; i++) {
+        const u = i / 16;
         putLocalPixel(
           SPRITE_HALF + (pX - SPRITE_HALF) * u,
           SPRITE_HALF + (pY - SPRITE_HALF) * u,
@@ -870,20 +896,21 @@
       }
       putLocalPixel(pX, pY, cFil, 3.7);
       putLocalPixel(pX + 1, pY, cPistil, 3.6);
+      putLocalPixel(pX, pY + 1, cPistil, 3.6);
     }
 
-    bakeLocalWithOutline(p.outline, outBuf);
+    bakeLocalWithOutline(p.outline, outBuf, boundOut);
   }
 
   function ensureBakedReady(unit, p, timeSec) {
     if (state.bakedReady) return;
     renderLeavesToBuffer(1, unit, p, timeSec, leavesCache);
-    buildTrumpetLily(LILY_CONFIGS[0], 1, unit, p, bakedSprites[0]);
-    buildTrumpetLily(LILY_CONFIGS[1], 1, unit, p, bakedSprites[1]);
-    buildTrumpetLily(LILY_CONFIGS[2], 1, unit, p, bakedSprites[2]);
-    buildTrumpetLily(LILY_CONFIGS[3], 1, unit, p, bakedSprites[3]);
-    buildTrumpetLily(LILY_CONFIGS[4], 1, unit, p, bakedSprites[4]);
-    buildTallGreenBud(1, unit, p, bakedSprites[5]);
+    buildTrumpetLily(LILY_CONFIGS[0], 1, unit, p, bakedSprites[0], bakedBounds[0]);
+    buildTrumpetLily(LILY_CONFIGS[1], 1, unit, p, bakedSprites[1], bakedBounds[1]);
+    buildTrumpetLily(LILY_CONFIGS[2], 1, unit, p, bakedSprites[2], bakedBounds[2]);
+    buildTrumpetLily(LILY_CONFIGS[3], 1, unit, p, bakedSprites[3], bakedBounds[3]);
+    buildTrumpetLily(LILY_CONFIGS[4], 1, unit, p, bakedSprites[4], bakedBounds[4]);
+    buildTallGreenBud(1, unit, p, bakedSprites[5], bakedBounds[5]);
     state.bakedReady = true;
   }
 
@@ -974,7 +1001,7 @@
     }
 
     const p = state.isSunset ? PAL.sunset : PAL.night;
-    const unit = Math.max(0.84, Math.min(1.35, Math.min(gridW, gridH) / 92));
+    const unit = Math.max(1.4, Math.min(2.8, Math.min(gridW, gridH) / 92));
 
     frameBuf.set(bgCache);
 
@@ -988,16 +1015,17 @@
       const stemGrow = Math.min(1, smoothProg / 0.44);
       const leafGrow = Math.max(0, Math.min(1, (smoothProg - 0.05) / 0.39));
 
+      const swayScale = unit * 0.85;
       const swayOffsets = [
-        getSwayOffset(timeSec, LILY_CONFIGS[0].swayAmp, LILY_CONFIGS[0].swayPhase),
-        getSwayOffset(timeSec, LILY_CONFIGS[1].swayAmp, LILY_CONFIGS[1].swayPhase),
-        getSwayOffset(timeSec, LILY_CONFIGS[2].swayAmp, LILY_CONFIGS[2].swayPhase),
-        getSwayOffset(timeSec, LILY_CONFIGS[3].swayAmp, LILY_CONFIGS[3].swayPhase),
-        getSwayOffset(timeSec, LILY_CONFIGS[4].swayAmp, LILY_CONFIGS[4].swayPhase),
-        getSwayOffset(timeSec, BUD_POS.swayAmp, BUD_POS.swayPhase),
+        getSwayOffset(timeSec, LILY_CONFIGS[0].swayAmp * swayScale, LILY_CONFIGS[0].swayPhase),
+        getSwayOffset(timeSec, LILY_CONFIGS[1].swayAmp * swayScale, LILY_CONFIGS[1].swayPhase),
+        getSwayOffset(timeSec, LILY_CONFIGS[2].swayAmp * swayScale, LILY_CONFIGS[2].swayPhase),
+        getSwayOffset(timeSec, LILY_CONFIGS[3].swayAmp * swayScale, LILY_CONFIGS[3].swayPhase),
+        getSwayOffset(timeSec, LILY_CONFIGS[4].swayAmp * swayScale, LILY_CONFIGS[4].swayPhase),
+        getSwayOffset(timeSec, BUD_POS.swayAmp * swayScale, BUD_POS.swayPhase),
       ];
 
-      renderDynamicStems(stemGrow, p, swayOffsets);
+      renderDynamicStems(stemGrow, unit, p, swayOffsets);
 
       if (state.progress === 1) {
         ensureBakedReady(unit, p, timeSec);
@@ -1005,12 +1033,12 @@
           if (leavesCache[i] !== 0) frameBuf[i] = leavesCache[i];
         }
         // Draw back-to-front: upper-left -> mid-left -> green bud -> hero right -> 2 large bottom lilies
-        blitSpriteBuffer(bakedSprites[0], gridW * LILY_CONFIGS[0].rx + swayOffsets[0].dx, gridH * LILY_CONFIGS[0].ry + swayOffsets[0].dy);
-        blitSpriteBuffer(bakedSprites[1], gridW * LILY_CONFIGS[1].rx + swayOffsets[1].dx, gridH * LILY_CONFIGS[1].ry + swayOffsets[1].dy);
-        blitSpriteBuffer(bakedSprites[5], gridW * BUD_POS.rx + swayOffsets[5].dx, gridH * BUD_POS.ry + swayOffsets[5].dy);
-        blitSpriteBuffer(bakedSprites[2], gridW * LILY_CONFIGS[2].rx + swayOffsets[2].dx, gridH * LILY_CONFIGS[2].ry + swayOffsets[2].dy);
-        blitSpriteBuffer(bakedSprites[3], gridW * LILY_CONFIGS[3].rx + swayOffsets[3].dx, gridH * LILY_CONFIGS[3].ry + swayOffsets[3].dy);
-        blitSpriteBuffer(bakedSprites[4], gridW * LILY_CONFIGS[4].rx + swayOffsets[4].dx, gridH * LILY_CONFIGS[4].ry + swayOffsets[4].dy);
+        blitSpriteBuffer(bakedSprites[0], bakedBounds[0], gridW * LILY_CONFIGS[0].rx + swayOffsets[0].dx, gridH * LILY_CONFIGS[0].ry + swayOffsets[0].dy);
+        blitSpriteBuffer(bakedSprites[1], bakedBounds[1], gridW * LILY_CONFIGS[1].rx + swayOffsets[1].dx, gridH * LILY_CONFIGS[1].ry + swayOffsets[1].dy);
+        blitSpriteBuffer(bakedSprites[5], bakedBounds[5], gridW * BUD_POS.rx + swayOffsets[5].dx, gridH * BUD_POS.ry + swayOffsets[5].dy);
+        blitSpriteBuffer(bakedSprites[2], bakedBounds[2], gridW * LILY_CONFIGS[2].rx + swayOffsets[2].dx, gridH * LILY_CONFIGS[2].ry + swayOffsets[2].dy);
+        blitSpriteBuffer(bakedSprites[3], bakedBounds[3], gridW * LILY_CONFIGS[3].rx + swayOffsets[3].dx, gridH * LILY_CONFIGS[3].ry + swayOffsets[3].dy);
+        blitSpriteBuffer(bakedSprites[4], bakedBounds[4], gridW * LILY_CONFIGS[4].rx + swayOffsets[4].dx, gridH * LILY_CONFIGS[4].ry + swayOffsets[4].dy);
       } else {
         renderLeavesToBuffer(leafGrow, unit, p, timeSec, leavesCache);
         for (let i = 0; i < leavesCache.length; i++) {
@@ -1023,8 +1051,8 @@
             const cfg = LILY_CONFIGS[idx];
             const lp = Math.max(0, Math.min(1, (smoothProg - cfg.delay) / (1 - cfg.delay)));
             if (lp > 0.01) {
-              buildTrumpetLily(cfg, lp, unit, p, bakedSprites[idx]);
-              blitSpriteBuffer(bakedSprites[idx], gridW * cfg.rx + swayOffsets[idx].dx, gridH * cfg.ry + swayOffsets[idx].dy);
+              buildTrumpetLily(cfg, lp, unit, p, bakedSprites[idx], bakedBounds[idx]);
+              blitSpriteBuffer(bakedSprites[idx], bakedBounds[idx], gridW * cfg.rx + swayOffsets[idx].dx, gridH * cfg.ry + swayOffsets[idx].dy);
             }
           };
 
@@ -1033,8 +1061,8 @@
 
           const pBud = Math.max(0, Math.min(1, (smoothProg - 0.44) / 0.34));
           if (pBud > 0.01) {
-            buildTallGreenBud(pBud, unit, p, bakedSprites[5]);
-            blitSpriteBuffer(bakedSprites[5], gridW * BUD_POS.rx + swayOffsets[5].dx, gridH * BUD_POS.ry + swayOffsets[5].dy);
+            buildTallGreenBud(pBud, unit, p, bakedSprites[5], bakedBounds[5]);
+            blitSpriteBuffer(bakedSprites[5], bakedBounds[5], gridW * BUD_POS.rx + swayOffsets[5].dx, gridH * BUD_POS.ry + swayOffsets[5].dy);
           }
 
           drawGrowingLily(2);
